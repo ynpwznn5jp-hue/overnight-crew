@@ -12,9 +12,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const DIR = path.join(ROOT, 'checkpoints');
-const STATE = path.join(DIR, 'orchestrator-state.json');
-const LOG = path.join(DIR, 'orchestrator.jsonl');
+function runPaths(root, runDir) {
+  const dir = runDir ? path.resolve(root, runDir) : path.join(root, 'checkpoints');
+  return { dir, state: path.join(dir, 'orchestrator-state.json'), log: path.join(dir, 'orchestrator.jsonl') };
+}
+const { dir: DIR, state: STATE, log: LOG } = runPaths(ROOT, process.env.NIGHT_SHIFT_RUN_DIR);
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const NEEDED = ['AgentWorkflowRunner', 'OmegaRuntime', 'ToolRegistry', 'defineTool', 'defineWorkflow', 'inputStep', 'toolStep'];
 const MIN_INTERVAL = 20;
@@ -155,7 +157,7 @@ async function main(argv) {
   }
 }
 
-module.exports = { main, parseArgs, loadOmega, saveState, loadState };
+module.exports = { main, parseArgs, loadOmega, saveState, loadState, runPaths };
 
 if (require.main === module) {
   main(process.argv.slice(2)).catch((err) => { process.stderr.write(`orchestrator: ${err.message}\n`); process.exitCode = 2; });
