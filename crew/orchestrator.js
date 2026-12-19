@@ -65,6 +65,16 @@ async function loadOmega() {
   return core;
 }
 
+function workflowFailureDetails(out) {
+  return {
+    status: out && out.status ? out.status : 'unknown',
+    statusReason: out && out.statusReason ? String(out.statusReason).slice(0, 200) : null,
+    failedSteps: Array.isArray(out && out.steps) ? out.steps.filter((step) => step.status === 'failed').map((step) => ({
+      nodeId: step.nodeId, kind: step.kind, error: step.error ? String(step.error).replaceAll(ROOT, '<repo>').slice(0, 500) : null,
+    })) : [],
+  };
+}
+
 function buildSteps(core, onStepStart = () => {}) {
   const triage = require('./triage');
   const { planFindings } = require('./planner');
@@ -132,6 +142,7 @@ async function runCycle(core, repos, state) {
     try {
       const out = await runRepo(core, name, state);
       log('REPO_DONE', { cycle: state.cycle, repo: name, status: out.status });
+      if (out.status !== 'succeeded') log('REPO_FAILED', { cycle: state.cycle, repo: name, ...workflowFailureDetails(out) });
     } catch (err) {
       log('REPO_FAILED', { cycle: state.cycle, repo: name, error: String(err && err.message ? err.message : err).slice(0, 500) });
     }
@@ -159,7 +170,7 @@ async function main(argv) {
   }
 }
 
-module.exports = { main, parseArgs, loadOmega, saveState, loadState, runPaths };
+module.exports = { main, parseArgs, loadOmega, saveState, loadState, runPaths, workflowFailureDetails };
 
 if (require.main === module) {
   main(process.argv.slice(2)).catch((err) => { process.stderr.write(`orchestrator: ${err.message}\n`); process.exitCode = 2; });

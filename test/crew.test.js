@@ -95,6 +95,12 @@ test('reporter flags contradictory findings count and never claims up-to-date', 
   const report = buildMorningReport({findings:[{name:'dep'}],findingsCount:0,drift:true,changes:[],reverts:[],humanNeeded:[],tests:{before:{passed:true},after:{passed:true}},llmCalls:[]});
   assert.match(report,/ATTENTION: 1 finding/); assert.match(report,/findingsCount 0 disagrees/); assert.doesNotMatch(report,/Everything is up to date/);
 });
+test('workflow failure diagnostics include exact failed node error without success assumptions', () => {
+  assert.deepEqual(orchestrator.workflowFailureDetails({
+    status:'failed', statusReason:'step_failed',
+    steps:[{nodeId:'night_shift_fixer',kind:'tool',status:'failed',error:'baseline not ready'}],
+  }), {status:'failed',statusReason:'step_failed',failedSteps:[{nodeId:'night_shift_fixer',kind:'tool',error:'baseline not ready'}]});
+});
 test('run directory groups timestamped log and atomic checkpoint files together', () => {
   const dir = orchestrator.runPaths('/repo', 'runs/2026-12-19');
   assert.deepEqual(dir, {
