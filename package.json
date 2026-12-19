@@ -4,7 +4,7 @@
   "description": "Night Shift 2026: an overnight AI agent crew built with Tirion, running on Omega",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test test/*.test.js"
   },
   "repository": {
     "type": "git",
