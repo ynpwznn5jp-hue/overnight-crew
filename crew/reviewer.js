@@ -35,7 +35,8 @@ function git(repo, args) {
   const st = fs.lstatSync(gitDir);
   if (st.isSymbolicLink() || !st.isDirectory()) throw new Error('scratch repo needs its own real .git directory');
   const full = ['--git-dir', gitDir, '--work-tree', repo, '-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args];
-  const env = { PATH: process.env.PATH, GIT_LITERAL_PATHSPECS: '1', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_TERMINAL_PROMPT: '0' };
+  // A fixed system PATH avoids inheriting attacker-controlled executable search paths.
+  const env = { PATH: '/usr/bin:/bin:/usr/sbin:/sbin', GIT_LITERAL_PATHSPECS: '1', GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null', GIT_TERMINAL_PROMPT: '0' };
   return new Promise((resolve, reject) => {
     execFile('git', full, { cwd: repo, env, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, timeout: 30000 }, (err, stdout, stderr) => {
       if (err) reject(new Error(`git ${args[0]} failed: ${String(stderr || err.message).slice(0, 300)}`));

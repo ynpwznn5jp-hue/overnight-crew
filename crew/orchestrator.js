@@ -109,12 +109,21 @@ function buildSteps(core, onStepStart = () => {}) {
       if (r.decision === 'keep') {
         const staged = await triage.runCommand('git', ['add', '--', ...changedFiles], { cwd: c.path, timeoutMs: 30000 });
         if (staged.exitCode !== 0) throw new Error(`could not stage reviewed scratch changes: ${staged.stderr || staged.output}`);
-        const commit = await triage.runCommand('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', 'commit', '-m', `Night Shift safe fix: ${c.repo}`], { cwd: c.path, timeoutMs: 30000 });
-        if (commit.exitCode !== 0) throw new Error(`could not commit reviewed scratch changes: ${commit.stderr || commit.stdout || commit.spawnError || `exit ${commit.exitCode}`}`);
-        r.commit = /\b[0-9a-f]{7,40}\b/i.exec(commit.stdout)?.[0] || null;
-        const stat = await triage.runCommand('git', ['show', '--stat', '--format=', 'HEAD'], { cwd: c.path, timeoutMs: 30000 });
-        r.diffStat = stat.exitCode === 0 ? stat.stdout.trim() : null;
-        log('SCRATCH_COMMIT', { repo: c.repo, commit: r.commit, diffStat: r.diffStat });
+        const stagedDiff = await triage.runCommand('git', ['diff', '--cached', '--quiet', '--', ...changedFiles], { cwd: c.path, timeoutMs: 30000 });
+        if (stagedDiff.exitCode === 1) {
+          const commit = await triage.runCommand('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', 'commit', '-m', `Night Shift safe fix: ${c.repo}`], { cwd: c.path, timeoutMs: 30000 });
+          if (commit.exitCode !== 0) throw new Error(`could not commit reviewed scratch changes: ${commit.stderr || commit.stdout || commit.spawnError || `exit ${commit.exitCode}`}`);
+          r.commit = /\b[0-9a-f]{7,40}\b/i.exec(commit.stdout)?.[0] || null;
+          const stat = await triage.runCommand('git', ['show', '--stat', '--format=', 'HEAD'], { cwd: c.path, timeoutMs: 30000 });
+          r.diffStat = stat.exitCode === 0 ? stat.stdout.trim() : null;
+          log('SCRATCH_COMMIT', { repo: c.repo, commit: r.commit, diffStat: r.diffStat });
+        } else if (stagedDiff.exitCode !== 0) {
+          throw new Error(`could not inspect staged scratch changes: ${stagedDiff.stderr || stagedDiff.output || `exit ${stagedDiff.exitCode}`}`);
+        } else {
+          r.commit = null;
+          r.diffStat = null;
+          log('SCRATCH_COMMIT_SKIPPED', { repo: c.repo, reason: 'reviewed files have no staged content changes' });
+        }
       }
       return r;
     },

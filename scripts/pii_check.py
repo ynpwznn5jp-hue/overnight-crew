@@ -38,7 +38,12 @@ def files(argv):
 def main(argv):
     hits = 0
     for f in files(argv):
-        p = Path(f)
+        p = Path(f).resolve()
+        try:
+            p.relative_to(Path.cwd().resolve())
+        except ValueError:
+            print(f"{f}: refusing path outside repository", file=sys.stderr)
+            return 2
         if not p.is_file() or p.stat().st_size > 5_000_000:
             continue
         try:

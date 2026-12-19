@@ -12,7 +12,7 @@ from pathlib import Path
 
 SUBS = [
     (re.compile("/Users/" + "chrisdunn"), "~"),
-    (re.compile(r"/private/var/folders/[A-Za-z0-9_+/-]+"), "/tmp"),
+    (re.compile(r"/private/var/folders/[A-Za-z0-9_+/-]+"), "[temporary path]"),
     (re.compile("christopher" + "dunn321", re.I), "user"),
     (re.compile(r"[A-Za-z0-9._%+-]+@(gmail|icloud|privaterelay\.appleid)\.com", re.I), "user@example.com"),
     (re.compile(r"\bchris" + r"dunn\b", re.I), "user"),
@@ -22,7 +22,12 @@ SUBS = [
 ]
 
 for f in sys.argv[1:]:
-    p = Path(f)
+    p = Path(f).resolve()
+    try:
+        p.relative_to(Path.cwd().resolve())
+    except ValueError:
+        print(f"{f}: refusing path outside repository", file=sys.stderr)
+        sys.exit(2)
     if not p.is_file():
         continue
     t = p.read_text(errors="ignore")
