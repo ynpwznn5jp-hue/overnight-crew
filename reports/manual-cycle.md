@@ -8,6 +8,7 @@
 - End: `2026-12-19T16:28:36.710Z` (UTC; `CYCLE_DONE`).
 - Full captured stdout/stderr: the workspace scratch log `manual-cycle-final.log` (81 lines; includes Omega's warning that no durable tool journal is configured).
 - Cycle outcome: each repo reports `status:"succeeded"`; all five stages ran for each repo.
+- Exit-code confirmation: the first capture wrapper used `status` for a shell variable; zsh reserves that name, so the wrapper itself exited 1 after Node completed. Repeated the exact Node invocation with a `rc` variable; it ended with `CYCLE_DONE` and returned exit code 0. Confirmation run: `2026-12-19T16:30:42.786Z`–`2026-12-19T16:31:33.891Z` UTC. Captured confirmation output: `manual-cycle-confirm.log` in the workspace scratch directory.
 
 ## What happened
 
