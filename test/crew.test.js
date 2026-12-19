@@ -1,22 +1,77 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { parseNpmOutdated, parsePipOutdated, parseGradleDependencyUpdates, extractReadmeCandidates } = require('../crew/triage');
+const { applySafeFixes } = require('../crew/fixer');
+const { reviewChanges, parseVerdict } = require('../crew/reviewer');
+const { buildMorningReport } = require('../crew/reporter');
+const orchestrator = require('../crew/orchestrator');
 
-test('triage module exports its scratch-repo runner', () => {
-  assert.equal(typeof require('../crew/triage').runTriage, 'function');
+test('npm parser extracts entries from npm outdated JSON including warning banners', () => {
+  assert.deepEqual(parseNpmOutdated('notice\n{"pkg":{"current":"1.0.0","wanted":"1.2.0","latest":"2.0.0"}}'), [
+    { name: 'pkg', current: '1.0.0', wanted: '1.2.0', latest: '2.0.0', location: null, dependent: null, type: null },
+  ]);
 });
-test('planner module exports planFindings', () => {
-  assert.equal(typeof require('../crew/planner').planFindings, 'function');
+test('npm parser rejects malformed payloads', () => assert.throws(() => parseNpmOutdated('{oops'), /JSON|position/i));
+test('pip parser maps outdated package JSON', () => {
+  assert.deepEqual(parsePipOutdated('[{"name":"requests","version":"2.0","latest_version":"3.0","latest_filetype":"wheel"}]'), [
+    { name: 'requests', current: '2.0', latest: '3.0', filetype: 'wheel' },
+  ]);
 });
-test('fixer module exports applySafeFixes', () => {
-  assert.equal(typeof require('../crew/fixer').applySafeFixes, 'function');
+test('pip parser rejects non-array JSON', () => assert.throws(() => parsePipOutdated('{"name":"x"}'), /shape/));
+test('gradle parser extracts dependency coordinate and versions', () => {
+  assert.deepEqual(parseGradleDependencyUpdates('The following dependencies have later milestone versions:\n- org.example:lib:1.2 [1.0 -> 1.2]'), [
+    { name: 'org.example:lib', current: '1.0', latest: '1.2', category: 'milestone' },
+  ]);
 });
-test('reviewer module exports reviewChanges', () => {
-  assert.equal(typeof require('../crew/reviewer').reviewChanges, 'function');
+test('README drift checker recognizes documented commands and file paths', () => {
+  assert.deepEqual(extractReadmeCandidates('Run `npm test` and see `docs/setup.md`.\n\n```bash\n./scripts/check.sh\n```').map(({kind,text}) => ({kind,text})), [
+    {kind:'command',text:'npm test'}, {kind:'path',text:'docs/setup.md'}, {kind:'path',text:'./scripts/check.sh'},
+  ]);
 });
-test('reporter module exports writeMorningReport', () => {
-  assert.equal(typeof require('../crew/reporter').writeMorningReport, 'function');
+
+test('fixer refuses a major-version bump without changing the manifest', async (t) => {
+  const cwd = process.cwd();
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-fixer-'));
+  const repo = path.join(temp, 'scratch', 'copy');
+  fs.mkdirSync(repo, {recursive:true}); fs.writeFileSync(path.join(repo,'.night-shift-scratch-copy'), '');
+  fs.writeFileSync(path.join(repo,'package.json'), '{\n  "dependencies": {\n    "pkg": "^1.2.3"\n  }\n}\n');
+  process.chdir(temp);
+  t.after(() => { process.chdir(cwd); fs.rmSync(temp,{recursive:true,force:true}); });
+  const result = await applySafeFixes(repo, [{classification:'safe',type:'dependency',name:'pkg',version:'2.0.0'}], async () => ({exitCode:0}));
+  assert.equal(result.skipped.length, 1); assert.match(result.skipped[0].reason,/major change refused/);
+  assert.match(fs.readFileSync(path.join(repo,'package.json'),'utf8'),/\^1\.2\.3/);
 });
-test('orchestrator module exports main', () => {
-  assert.equal(typeof require('../crew/orchestrator').main, 'function');
+test('reviewer parses only explicit keep/revert JSON decisions', () => {
+  assert.deepEqual(parseVerdict({response:'{"decision":"keep","reason":"tests pass"}'}), {decision:'keep',reason:'tests pass'});
+  assert.throws(() => parseVerdict({response:'not JSON'}), /valid JSON/);
+  assert.throws(() => parseVerdict({response:'{"decision":"approve"}'}), /invalid decision/);
+});
+test('reviewer sends request to mocked local Ollama and returns its parsed decision', async (t) => {
+  const cwd = process.cwd(); const originalFetch = global.fetch;
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(),'crew-review-'));
+  const scratch = path.join(temp,'scratch'); const repo = path.join(scratch,'copy');
+  fs.mkdirSync(repo,{recursive:true}); fs.writeFileSync(path.join(scratch,'.night-shift-scratch'),'');
+  fs.writeFileSync(path.join(repo,'.night-shift-scratch-copy'),''); process.chdir(temp);
+  let request;
+  global.fetch = async (url, options) => { request = {url, options}; return {ok:true,json:async()=>({response:'{"decision":"keep","reason":"safe"}',model:'mock-model',prompt_eval_count:12,eval_count:3})}; };
+  t.after(() => { global.fetch = originalFetch; process.chdir(cwd); fs.rmSync(temp,{recursive:true,force:true}); });
+  const result = await reviewChanges({repoPath:repo,diff:'diff',testOutput:'pass',plan:[],options:{onRevert:async()=>{}}});
+  assert.equal(result.decision,'keep'); assert.equal(result.model,'mock-model');
+  assert.equal(request.url,'http://127.0.0.1:11434/api/generate');
+  assert.equal(JSON.parse(request.options.body).model,'qwen2.5-coder:7b');
+});
+test('reporter flags contradictory findings count and never claims up-to-date', () => {
+  const report = buildMorningReport({findings:[{name:'dep'}],findingsCount:0,drift:true,changes:[],reverts:[],humanNeeded:[],tests:{before:{passed:true},after:{passed:true}},llmCalls:[]});
+  assert.match(report,/ATTENTION: 1 finding/); assert.match(report,/findingsCount 0 disagrees/); assert.doesNotMatch(report,/Everything is up to date/);
+});
+test('checkpoint state saves atomically and loads only matching repo lists', () => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(),'crew-state-')); const stateFile = path.join(temp,'state.json');
+  orchestrator.saveState({repos:['a','b','c'],cycle:3}, stateFile);
+  assert.deepEqual(orchestrator.loadState(['a','b','c'],stateFile),{repos:['a','b','c'],cycle:3});
+  assert.equal(orchestrator.loadState(['x','b','c'],stateFile),null);
+  assert.deepEqual(fs.readdirSync(temp),['state.json']); fs.rmSync(temp,{recursive:true,force:true});
 });

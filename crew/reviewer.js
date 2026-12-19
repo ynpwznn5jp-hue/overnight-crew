@@ -136,4 +136,4 @@ async function reviewChanges({ repoPath, diff, testOutput, plan, options = {} } 
   return result;
 }
 
-module.exports = { reviewChanges };
+module.exports = { reviewChanges, parseVerdict };

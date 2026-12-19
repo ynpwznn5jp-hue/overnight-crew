@@ -27,17 +27,17 @@ function log(event, data = {}) {
   process.stdout.write(`${line}\n`);
 }
 
-function saveState(state) {
-  fs.mkdirSync(DIR, { recursive: true });
-  const tmp = `${STATE}.${process.pid}.tmp`;
+function saveState(state, stateFile = STATE) {
+  fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+  const tmp = `${stateFile}.${process.pid}.tmp`;
   const fd = fs.openSync(tmp, 'w');
   try { fs.writeSync(fd, JSON.stringify(state)); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  fs.renameSync(tmp, STATE);
+  fs.renameSync(tmp, stateFile);
 }
 
-function loadState(repos) {
+function loadState(repos, stateFile = STATE) {
   try {
-    const s = JSON.parse(fs.readFileSync(STATE, 'utf8'));
+    const s = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
     return s && Array.isArray(s.repos) && s.repos.join() === repos.join() ? s : null;
   } catch { return null; }
 }
@@ -155,7 +155,7 @@ async function main(argv) {
   }
 }
 
-module.exports = { main, parseArgs, loadOmega };
+module.exports = { main, parseArgs, loadOmega, saveState, loadState };
 
 if (require.main === module) {
   main(process.argv.slice(2)).catch((err) => { process.stderr.write(`orchestrator: ${err.message}\n`); process.exitCode = 2; });
