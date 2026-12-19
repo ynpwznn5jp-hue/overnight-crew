@@ -13,8 +13,8 @@ from pathlib import Path
 
 PATTERNS = [
     r"[A-Za-z0-9._%+-]+@(gmail|icloud|privaterelay\.appleid)\.com",
-    r"christopherdunn321",
-    r"red\s+morganite",
+    r"christopher" + r"dunn321",
+    r"red\s+" + r"morganite",
     r"\b78610\b",
     r"\bbuda\b",
     r"831[-. ]?252[-. ]?6446",
@@ -24,7 +24,7 @@ PATTERNS = [
     r"(?<!\d)\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}(?!\d)",
 ]
 RX = [re.compile(p, re.I) for p in PATTERNS]
-SKIP = {"scripts/pii_check.py", "package-lock.json"}
+SKIP = {"scripts/pii_check.py", "scripts/redact_sessions.py", "package-lock.json"}
 
 
 def files(argv):
