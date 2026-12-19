@@ -68,6 +68,14 @@ test('reporter flags contradictory findings count and never claims up-to-date', 
   const report = buildMorningReport({findings:[{name:'dep'}],findingsCount:0,drift:true,changes:[],reverts:[],humanNeeded:[],tests:{before:{passed:true},after:{passed:true}},llmCalls:[]});
   assert.match(report,/ATTENTION: 1 finding/); assert.match(report,/findingsCount 0 disagrees/); assert.doesNotMatch(report,/Everything is up to date/);
 });
+test('run directory groups timestamped log and atomic checkpoint files together', () => {
+  const dir = orchestrator.runPaths('/repo', 'runs/2026-12-19');
+  assert.deepEqual(dir, {
+    dir: path.resolve('/repo', 'runs/2026-12-19'),
+    state: path.resolve('/repo', 'runs/2026-12-19', 'orchestrator-state.json'),
+    log: path.resolve('/repo', 'runs/2026-12-19', 'orchestrator.jsonl'),
+  });
+});
 test('checkpoint state saves atomically and loads only matching repo lists', () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(),'crew-state-')); const stateFile = path.join(temp,'state.json');
   orchestrator.saveState({repos:['a','b','c'],cycle:3}, stateFile);
