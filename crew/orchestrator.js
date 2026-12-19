@@ -96,7 +96,7 @@ function buildSteps(core, onStepStart = () => {}) {
   const tools = Object.keys(stages).map((name) => core.defineTool({
     name: `night_shift_${name}`, description: `Night Shift ${name} step; scratch copies only`,
     inputSchema: { type: 'object', additionalProperties: true },
-    execute: async (input) => { const c = { ...input }; onStepStart(c.repo, name); log('STEP_START', { repo: c.repo, step: name }); c[name] = await stages[name](c); log('STEP_DONE', { repo: c.repo, step: name }); return JSON.parse(JSON.stringify(c)); },
+    execute: async (input) => { const c = input && input.content && typeof input.content === 'object' ? { ...input.content } : { ...input }; log('STEP_INPUT', { repo: c.repo || null, step: name, keys: Object.keys(c) }); onStepStart(c.repo, name); log('STEP_START', { repo: c.repo, step: name }); c[name] = await stages[name](c); log('STEP_DONE', { repo: c.repo, step: name }); return JSON.parse(JSON.stringify(c)); },
   }));
   const workflow = core.defineWorkflow({ id: 'night-shift-cycle', name: 'Night Shift cycle', steps: [core.inputStep ? core.inputStep('start') : null, ...tools.map((t) => core.toolStep(`${t.name}`, t))].filter(Boolean) });
   return { workflow, tools };
