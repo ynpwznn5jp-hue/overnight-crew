@@ -24,7 +24,13 @@ const INSTRUCTIONS = [
   'prefer minimal, reversible, reviewable changes (patch/minor bumps before major ones).',
   'Respond with JSON ONLY (no prose, no markdown) in exactly this shape:',
   '{"summary":string,"steps":[{"priority":number,"title":string,"risk":"low"|"medium"|"high",',
-  '"action":string,"rationale":string,"verify":string}]}',
+  '"classification":"safe"|"review","type":"dependency"|"readme-edit"|"readme-path",',
+  '"name":string,"version":"x.y.z","section":"dependencies"|"devDependencies"|"optionalDependencies",',
+  '"file":"README.md","from":string,"to":string,"action":string,"rationale":string,"verify":string}]}',
+  'Mark a step safe only when it is an exact npm patch/minor version bump within the same major,',
+  'a single exact unique README.md text replacement, or a README path correction to an existing file.',
+  'Never propose a README edit for another file, a major bump, a shell command, or a source-code edit.',
+  'All other steps must be classification "review" and will not be applied.',
   'Order steps by priority ascending (1 = do first).',
 ].join('\n');
 

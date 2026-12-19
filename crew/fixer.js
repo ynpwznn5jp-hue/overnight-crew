@@ -2,8 +2,9 @@
 /**
  * Night Shift v2 fixer: applies ONLY explicitly-safe plan steps to a scratch copy.
  * Step shapes (step.classification must be exactly 'safe'):
- *   { classification:'safe', type:'dependency', name, version:'1.2.3', section? }  exact, same-major, non-downgrade
- *   { classification:'safe', type:'readme-path', file:'README.md', from, to }       `to` must exist in repo
+ *   { classification:'safe', type:'dependency', name, version:'1.2.3', section? } exact, same-major, non-downgrade
+ *   { classification:'safe', type:'readme-edit', file:'README.md', from, to }   exact, unique text replacement in README only
+ *   { classification:'safe', type:'readme-path', file:'README.md', from, to }  `to` must exist in repo
  * Edits go through fs only; no shell, no interpolation. Tests run via callback runTests(repoPath).
  */
 const fs = require('node:fs');
@@ -60,6 +61,18 @@ function prepare(repo, step, cache) {
     pkg[section][step.name] = cur[1] + step.version;
     const indent = /^\{\n( +|\t)/.exec(raw);
     return { file, content: JSON.stringify(pkg, null, indent ? indent[1] : 2) + (raw.endsWith('\n') ? '\n' : '') };
+  }
+  if (step.type === 'readme-edit') {
+    if (step.file !== 'README.md') throw new Error('readme-edit is limited to README.md');
+    if (typeof step.from !== 'string' || !step.from || typeof step.to !== 'string' || !step.to) {
+      throw new Error('readme-edit needs non-empty exact from/to text');
+    }
+    const file = path.join(repo, 'README.md');
+    const text = cache.get(file) || readText(file).toString('utf8');
+    const first = text.indexOf(step.from);
+    if (first < 0) throw new Error('exact source text not found in README.md');
+    if (text.indexOf(step.from, first + step.from.length) >= 0) throw new Error('source text is not unique in README.md');
+    return { file, content: text.slice(0, first) + step.to + text.slice(first + step.from.length) };
   }
   if (step.type === 'readme-path') {
     const { from, to } = step;

@@ -45,6 +45,33 @@ test('fixer refuses a major-version bump without changing the manifest', async (
   assert.equal(result.skipped.length, 1); assert.match(result.skipped[0].reason,/major change refused/);
   assert.match(fs.readFileSync(path.join(repo,'package.json'),'utf8'),/\^1\.2\.3/);
 });
+test('fixer permits exact README-only replacements and verifies them after baseline and after checks', async (t) => {
+  const cwd = process.cwd();
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-readme-fixer-'));
+  const repo = path.join(temp, 'scratch', 'copy');
+  fs.mkdirSync(repo, {recursive:true}); fs.writeFileSync(path.join(repo,'.night-shift-scratch-copy'), '');
+  fs.writeFileSync(path.join(repo,'README.md'), '# Guide\\nRun `old-command`.\\n');
+  process.chdir(temp);
+  let runs = 0;
+  t.after(() => { process.chdir(cwd); fs.rmSync(temp,{recursive:true,force:true}); });
+  const result = await applySafeFixes(repo, [{classification:'safe',type:'readme-edit',file:'README.md',from:'old-command',to:'new-command'}], async () => ({exitCode: ++runs <= 2 ? 0 : 1}));
+  assert.equal(runs, 2);
+  assert.equal(result.changes.length, 1);
+  assert.match(fs.readFileSync(path.join(repo,'README.md'),'utf8'),/new-command/);
+});
+test('fixer refuses non-markdown README edits without touching source files', async (t) => {
+  const cwd = process.cwd();
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-readme-refuse-'));
+  const repo = path.join(temp, 'scratch', 'copy');
+  fs.mkdirSync(repo, {recursive:true}); fs.writeFileSync(path.join(repo,'.night-shift-scratch-copy'), '');
+  fs.writeFileSync(path.join(repo,'README.md'), '# Guide\\n');
+  process.chdir(temp);
+  t.after(() => { process.chdir(cwd); fs.rmSync(temp,{recursive:true,force:true}); });
+  const result = await applySafeFixes(repo, [{classification:'safe',type:'readme-edit',file:'app.js',from:'old',to:'new'}], async () => ({exitCode:0}));
+  assert.equal(result.changes.length, 0);
+  assert.equal(fs.readFileSync(path.join(repo,'README.md'),'utf8'), '# Guide\\n');
+  assert.match(result.skipped[0].reason,/README\.md/);
+});
 test('reviewer parses only explicit keep/revert JSON decisions', () => {
   assert.deepEqual(parseVerdict({response:'{"decision":"keep","reason":"tests pass"}'}), {decision:'keep',reason:'tests pass'});
   assert.throws(() => parseVerdict({response:'not JSON'}), /valid JSON/);

@@ -72,7 +72,9 @@ function buildSteps(core, onStepStart = () => {}) {
   const { reviewChanges } = require('./reviewer');
   const { writeMorningReport } = require('./reporter');
   const llm = (c, r) => { const x = { model: r.model, promptEvalCount: r.promptEvalCount, evalCount: r.evalCount, latencyMs: r.latencyMs }; log('LLM_CALL', { repo: c.repo, ...x }); c.llmCalls.push(x); };
-  const runTests = async (repo) => triage.runCommand('npm', ['test'], { cwd: repo, timeoutMs: 120000 });
+  const runTests = async (repo) => fs.existsSync(path.join(repo, 'package.json'))
+    ? triage.runCommand('npm', ['test'], { cwd: repo, timeoutMs: 120000 })
+    : triage.runCommand('python3', ['-m', 'compileall', '-q', '.'], { cwd: repo, timeoutMs: 120000 });
   const stages = {
     triage: (c) => triage.runTriage(c.path),
     planner: async (c) => { const r = await planFindings(c.triage); llm(c, r); return r.plan; },
