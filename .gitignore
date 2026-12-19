@@ -1,0 +1,11 @@
+# Night Shift: never commit these
+node_modules/
+archive-v1/
+checkpoints/
+scratch/
+*.log.tmp
+.env
+.env.*
+crew.stdout
+crew.stderr
+.DS_Store
