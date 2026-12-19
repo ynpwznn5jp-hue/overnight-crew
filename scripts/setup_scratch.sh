@@ -67,6 +67,24 @@ tar -C "$src" -cf - \
 
 printf 'scratch copy "%s" created %s\n' "$name" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$dest/$COPY_MARKER"
 
+# Install locked npm dependencies in the scratch copy only so baseline tests can run.
+if [ -f "$dest/package.json" ] && [ -f "$dest/package-lock.json" ]; then
+  (cd "$dest" && npm ci --ignore-scripts --no-audit --no-fund)
+fi
+
+# Give the reviewer an isolated baseline. Track only files the safe fixer may edit.
+git -C "$dest" init --quiet
+tracked=()
+for file in README.md package.json package-lock.json; do
+  if [ -f "$dest/$file" ] && [ ! -L "$dest/$file" ]; then tracked+=("$file"); fi
+done
+if [ "${#tracked[@]}" -gt 0 ]; then
+  python3 "$project_root/scripts/redact_sessions.py"
+  python3 "$project_root/scripts/pii_check.py" "${tracked[@]/#/$dest/}"
+  git -C "$dest" -c core.hooksPath=/dev/null add -- "${tracked[@]}"
+  git -C "$dest" -c core.hooksPath=/dev/null commit -qm "Night Shift scratch baseline"
+fi
+
 after="$(git_status)"
 [ "$before" = "$after" ] || die "source git status changed during copy; aborting"
 

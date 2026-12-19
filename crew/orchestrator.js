@@ -88,11 +88,26 @@ function buildSteps(core, onStepStart = () => {}) {
   const stages = {
     triage: (c) => triage.runTriage(c.path),
     planner: async (c) => { const r = await planFindings(c.triage); llm(c, r); return r.plan; },
-    fixer: (c) => applySafeFixes(c.path, c.planner, runTests),
+    fixer: (c) => applySafeFixes(c.path, c.planner, runTests, (repo) => triage.runCommand(
+      'npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: repo, timeoutMs: 180000 },
+    )),
     reviewer: async (c) => {
       if (!c.fixer.changes.length) return { decision: 'skip', reason: 'no changes to review' };
-      const r = await reviewChanges({ repoPath: c.path, diff: JSON.stringify(c.fixer.changes), testOutput: c.fixer.after && c.fixer.after.output, plan: c.planner, options: { onRevert: async () => {} } });
+      const changedFiles = [...new Set(c.fixer.changes.map((x) => x.file).filter((f) => ['README.md', 'package.json', 'package-lock.json'].includes(f)))];
+      const diffRun = await triage.runCommand('git', ['diff', '--no-ext-diff', '--no-textconv', '--', ...changedFiles], { cwd: c.path, timeoutMs: 30000 });
+      if (diffRun.exitCode !== 0) throw new Error(`could not read scratch diff: ${diffRun.stderr || diffRun.output}`);
+      const r = await reviewChanges({ repoPath: c.path, diff: diffRun.stdout, testOutput: c.fixer.after && c.fixer.after.output, plan: c.planner, options: { onRevert: async () => {} } });
       llm(c, r);
+      if (r.decision === 'keep') {
+        const staged = await triage.runCommand('git', ['add', '--', ...changedFiles], { cwd: c.path, timeoutMs: 30000 });
+        if (staged.exitCode !== 0) throw new Error(`could not stage reviewed scratch changes: ${staged.stderr || staged.output}`);
+        const commit = await triage.runCommand('git', ['commit', '-m', `Night Shift safe fix: ${c.repo}`], { cwd: c.path, timeoutMs: 30000 });
+        if (commit.exitCode !== 0) throw new Error(`could not commit reviewed scratch changes: ${commit.stderr || commit.output}`);
+        r.commit = /\b[0-9a-f]{7,40}\b/i.exec(commit.stdout)?.[0] || null;
+        const stat = await triage.runCommand('git', ['show', '--stat', '--format=', 'HEAD'], { cwd: c.path, timeoutMs: 30000 });
+        r.diffStat = stat.exitCode === 0 ? stat.stdout.trim() : null;
+        log('SCRATCH_COMMIT', { repo: c.repo, commit: r.commit, diffStat: r.diffStat });
+      }
       return r;
     },
     reporter: (c) => {

@@ -45,6 +45,39 @@ test('fixer refuses a major-version bump without changing the manifest', async (
   assert.equal(result.skipped.length, 1); assert.match(result.skipped[0].reason,/major change refused/);
   assert.match(fs.readFileSync(path.join(repo,'package.json'),'utf8'),/\^1\.2\.3/);
 });
+test('fixer commits synchronized lockfile changes only after tests pass', async (t) => {
+  const cwd = process.cwd();
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-lock-pass-'));
+  const repo = path.join(temp, 'scratch', 'copy');
+  fs.mkdirSync(repo, {recursive:true}); fs.writeFileSync(path.join(repo,'.night-shift-scratch-copy'), '');
+  fs.writeFileSync(path.join(repo,'package.json'), '{\n  "dependencies": {\n    "pkg": "^1.2.3"\n  }\n}\n');
+  fs.writeFileSync(path.join(repo,'package-lock.json'), '{"lockfileVersion":3,"packages":{"":{"dependencies":{"pkg":"^1.2.3"}},"node_modules/pkg":{"version":"1.2.3"}}}\n');
+  process.chdir(temp);
+  t.after(() => { process.chdir(cwd); fs.rmSync(temp,{recursive:true,force:true}); });
+  const result = await applySafeFixes(repo, [{classification:'safe',type:'dependency',name:'pkg',version:'1.2.4',section:'dependencies'}], async () => ({exitCode:0}), async (cwd) => {
+    const file = path.join(cwd,'package-lock.json');
+    fs.writeFileSync(file, fs.readFileSync(file,'utf8').replaceAll('1.2.3','1.2.4'));
+    return {exitCode:0};
+  });
+  assert.equal(result.rolledBack, false);
+  assert.ok(result.changes.some((change) => change.type === 'dependency-lock'));
+  assert.match(fs.readFileSync(path.join(repo,'package-lock.json'),'utf8'),/1\.2\.4/);
+});
+test('fixer rolls back a dependency bump when lockfile synchronization fails', async (t) => {
+  const cwd = process.cwd();
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-lock-fixer-'));
+  const repo = path.join(temp, 'scratch', 'copy');
+  fs.mkdirSync(repo, {recursive:true}); fs.writeFileSync(path.join(repo,'.night-shift-scratch-copy'), '');
+  const manifest = '{\n  "dependencies": {\n    "pkg": "^1.2.3"\n  }\n}\n';
+  const lock = '{"lockfileVersion":3,"packages":{"":{"dependencies":{"pkg":"^1.2.3"}},"node_modules/pkg":{"version":"1.2.3"}}}\n';
+  fs.writeFileSync(path.join(repo,'package.json'), manifest); fs.writeFileSync(path.join(repo,'package-lock.json'), lock);
+  process.chdir(temp);
+  t.after(() => { process.chdir(cwd); fs.rmSync(temp,{recursive:true,force:true}); });
+  const result = await applySafeFixes(repo, [{classification:'safe',type:'dependency',name:'pkg',version:'1.2.4'}], async () => ({exitCode:0}), async () => ({exitCode:1, output:'offline'}));
+  assert.equal(result.rolledBack, true);
+  assert.equal(fs.readFileSync(path.join(repo,'package.json'),'utf8'), manifest);
+  assert.equal(fs.readFileSync(path.join(repo,'package-lock.json'),'utf8'), lock);
+});
 test('fixer permits exact README-only replacements and verifies them after baseline and after checks', async (t) => {
   const cwd = process.cwd();
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'crew-readme-fixer-'));

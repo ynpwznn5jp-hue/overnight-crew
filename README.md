@@ -14,7 +14,7 @@ The crew reads only explicit copies under `scratch/`, made with `scripts/setup_s
 
 Requirements: Node.js 22+, npm, `@future-agi/omega-core` dependencies installed (`npm ci`), and local Ollama at `127.0.0.1:11434` with `qwen2.5-coder:7b` pulled.
 
-Create copies from each permitted source repo (omit any that are unavailable):
+Create copies from each permitted source repo (omit any that are unavailable). The setup script installs locked npm dependencies inside the scratch copy when a package lock is present, then creates an isolated Git baseline limited to `README.md`, `package.json`, and `package-lock.json` for review/revert tracking:
 
 ```sh
 bash scripts/setup_scratch.sh ~/Projects/spatialdeck spatialdeck
@@ -29,7 +29,7 @@ Run one real cycle:
 node crew/orchestrator.js --repos spatialdeck,fix-my-site,print-shop --interval-min 25 --once
 ```
 
-For a persistent overnight run, use `caffeinate -dimsu node crew/orchestrator.js --repos spatialdeck,fix-my-site,print-shop --interval-min 25` on macOS. The orchestrator writes durable checkpoint state and JSONL event logs under `checkpoints/`; restart with the same repo list to resume an interrupted workflow. `scripts/pull_the_plug.sh` exercises kill/restart recovery. `npm test` runs the unit suite. Do not commit scratch copies, checkpoint state, in-progress logs, or `node_modules`.
+For a persistent overnight run, set `NIGHT_SHIFT_RUN_DIR=runs/<YYYY-MM-DD>` and use `caffeinate -dimsu node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25`; timestamped JSONL events and the atomic resumable state file are then written together under that run folder (without it, they go to `checkpoints/`). Restart with the same repo list and run directory to resume an interrupted workflow. `scripts/pull_the_plug.sh` exercises kill/restart recovery. `npm test` runs the unit suite. Do not commit scratch copies, checkpoint state, in-progress logs, or `node_modules`.
 
 ## Current execution evidence
 

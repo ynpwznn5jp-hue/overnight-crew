@@ -49,8 +49,8 @@ function prepare(repo, step, cache) {
     const file = path.join(repo, 'package.json');
     const raw = cache.get(file) || readText(file).toString('utf8');
     const pkg = JSON.parse(raw);
-    const section = step.section || SECTIONS.find((s) => pkg[s] && Object.hasOwn(pkg[s], step.name));
-    if (!SECTIONS.includes(section) || !pkg[section] || !Object.hasOwn(pkg[section], step.name)) {
+    const section = SECTIONS.find((s) => pkg[s] && Object.hasOwn(pkg[s], step.name));
+    if (!section) {
       throw new Error(`dependency not found: ${step.name}`);
     }
     const cur = /^([~^]?)(\d+)\.(\d+)\.(\d+)$/.exec(pkg[section][step.name]);
@@ -87,7 +87,7 @@ function prepare(repo, step, cache) {
   throw new Error(`unsupported step type: ${step.type}`);
 }
 
-async function applySafeFixes(repoPath, plan, runTests) {
+async function applySafeFixes(repoPath, plan, runTests, syncDependencies = null) {
   if (typeof runTests !== 'function') throw new TypeError('runTests must be a function');
   const repo = guardRepo(repoPath);
   const steps = Array.isArray(plan) ? plan : plan && Array.isArray(plan.steps) ? plan.steps : null;
@@ -121,6 +121,18 @@ async function applySafeFixes(repoPath, plan, runTests) {
   };
   try {
     for (const [file, content] of pending) fs.writeFileSync(file, content);
+    const dependencyChanged = out.changes.some((change) => change.type === 'dependency');
+    const lockFile = path.join(repo, 'package-lock.json');
+    if (dependencyChanged && fs.existsSync(lockFile)) {
+      if (!originals.has(lockFile)) originals.set(lockFile, readText(lockFile));
+      const sync = syncDependencies ? normalize(await syncDependencies(repo)) : { passed: false, output: 'dependency lock sync callback missing' };
+      if (!sync.passed) {
+        out.errors.push(`package-lock sync failed: ${sync.output || sync.exitCode || 'unknown error'}`);
+        restore();
+        return out;
+      }
+      out.changes.push({ type: 'dependency-lock', file: 'package-lock.json', detail: 'lockfile synchronized' });
+    }
     if (pending.size) {
       out.after = normalize(await runTests(repo));
       if (!out.after.passed) { out.errors.push('tests failed after changes; rolled back'); restore(); }
