@@ -14,7 +14,7 @@ const DEFAULTS = {
   url: 'http://127.0.0.1:11434/api/generate',
   timeoutMs: 180000,
   maxFindingsChars: 24000,
-  numPredict: 1024,
+  numPredict: 2048,
 };
 
 const INSTRUCTIONS = [
@@ -23,15 +23,11 @@ const INSTRUCTIONS = [
   'Safe means: no destructive commands, no network publishing, no secrets, no edits outside the repo,',
   'prefer minimal, reversible, reviewable changes (patch/minor bumps before major ones).',
   'Respond with JSON ONLY (no prose, no markdown) in exactly this shape:',
-  '{"summary":string,"steps":[{"priority":number,"title":string,"risk":"low"|"medium"|"high",',
-  '"classification":"safe"|"review","type":"dependency"|"readme-edit"|"readme-path",',
-  '"name":string,"version":"x.y.z","section":"dependencies"|"devDependencies"|"optionalDependencies",',
-  '"file":"README.md","from":string,"to":string,"action":string,"rationale":string,"verify":string}]}',
-  'Mark a step safe only when it is an exact npm patch/minor version bump within the same major,',
-  'a single exact unique README.md text replacement, or a README path correction to an existing file.',
-  'Never propose a README edit for another file, a major bump, a shell command, or a source-code edit.',
+  '{"summary":string,"steps":[{"classification":"safe"|"review","type":"dependency"|"readme-edit"|"readme-path",',
+  '"name":string,"version":"x.y.z","file":"README.md","from":string,"to":string}]}',
+  'Mark a step safe only for an exact same-major npm patch/minor bump, a unique exact README.md text replacement,',
+  'or correction of a README path to an existing file. Never propose an edit to other files or source code.',
   'All other steps must be classification "review" and will not be applied.',
-  'Order steps by priority ascending (1 = do first).',
 ].join('\n');
 
 function validateFindings(findings) {
@@ -86,6 +82,11 @@ function parsePlan(raw) {
   throw new Error('could not parse a JSON plan from the model response');
 }
 
+function validatePlan(plan) {
+  if (!plan || typeof plan !== 'object' || !Array.isArray(plan.steps)) throw new Error('model plan missing steps array');
+  return plan;
+}
+
 function postJson(urlString, body, timeoutMs) {
   return new Promise((resolve, reject) => {
     const url = new URL(urlString);
@@ -138,7 +139,7 @@ async function planFindings(findings, options = {}) {
   }, opts.timeoutMs);
   const latencyMs = Date.now() - started;
   if (res && res.error) throw new Error(`Ollama error: ${res.error}`);
-  const plan = parsePlan(res && res.response);
+  const plan = validatePlan(parsePlan(res && res.response));
   return {
     plan,
     model: (res && res.model) || opts.model,
@@ -148,4 +149,4 @@ async function planFindings(findings, options = {}) {
   };
 }
 
-module.exports = { planFindings, parsePlan, validateFindings };
+module.exports = { planFindings, parsePlan, validateFindings, validatePlan };

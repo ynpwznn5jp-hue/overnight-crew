@@ -8,6 +8,7 @@ const { parseNpmOutdated, parsePipOutdated, parseGradleDependencyUpdates, extrac
 const { applySafeFixes } = require('../crew/fixer');
 const { reviewChanges, parseVerdict } = require('../crew/reviewer');
 const { buildMorningReport } = require('../crew/reporter');
+const { validatePlan } = require('../crew/planner');
 const orchestrator = require('../crew/orchestrator');
 
 test('npm parser extracts entries from npm outdated JSON including warning banners', () => {
@@ -75,6 +76,7 @@ test('fixer rolls back a dependency bump when lockfile synchronization fails', a
   t.after(() => { process.chdir(cwd); fs.rmSync(temp,{recursive:true,force:true}); });
   const result = await applySafeFixes(repo, [{classification:'safe',type:'dependency',name:'pkg',version:'1.2.4'}], async () => ({exitCode:0}), async () => ({exitCode:1, output:'offline'}));
   assert.equal(result.rolledBack, true);
+  assert.equal(result.changes.length, 0);
   assert.equal(fs.readFileSync(path.join(repo,'package.json'),'utf8'), manifest);
   assert.equal(fs.readFileSync(path.join(repo,'package-lock.json'),'utf8'), lock);
 });
@@ -127,6 +129,9 @@ test('reviewer sends request to mocked local Ollama and returns its parsed decis
 test('reporter flags contradictory findings count and never claims up-to-date', () => {
   const report = buildMorningReport({findings:[{name:'dep'}],findingsCount:0,drift:true,changes:[],reverts:[],humanNeeded:[],tests:{before:{passed:true},after:{passed:true}},llmCalls:[]});
   assert.match(report,/ATTENTION: 1 finding/); assert.match(report,/findingsCount 0 disagrees/); assert.doesNotMatch(report,/Everything is up to date/);
+});
+test('planner rejects a parsed model object with no steps array', () => {
+  assert.throws(() => validatePlan({summary:'missing actions'}), /missing steps array/);
 });
 test('workflow failure diagnostics include exact failed node error without success assumptions', () => {
   assert.deepEqual(orchestrator.workflowFailureDetails({

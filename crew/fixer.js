@@ -118,6 +118,7 @@ async function applySafeFixes(repoPath, plan, runTests, syncDependencies = null)
       try { fs.writeFileSync(file, buf); } catch (err) { out.errors.push(`restore failed ${file}: ${err.message}`); }
     }
     out.rolledBack = true;
+    out.changes = [];
   };
   try {
     for (const [file, content] of pending) fs.writeFileSync(file, content);

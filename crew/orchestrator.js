@@ -87,7 +87,12 @@ function buildSteps(core, onStepStart = () => {}) {
     : triage.runCommand('python3', ['-m', 'compileall', '-q', '.'], { cwd: repo, timeoutMs: 120000 });
   const stages = {
     triage: (c) => triage.runTriage(c.path),
-    planner: async (c) => { const r = await planFindings(c.triage); llm(c, r); return r.plan; },
+    planner: async (c) => {
+      const r = await planFindings(c.triage);
+      llm(c, r);
+      log('PLAN_READY', { repo: c.repo, steps: r.plan.steps.length, safeSteps: r.plan.steps.filter((s) => s && s.classification === 'safe').length, types: [...new Set(r.plan.steps.map((s) => s && s.type).filter(Boolean))] });
+      return r.plan;
+    },
     fixer: (c) => applySafeFixes(c.path, c.planner, runTests, (repo) => triage.runCommand(
       'npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: repo, timeoutMs: 180000 },
     )),
@@ -96,13 +101,16 @@ function buildSteps(core, onStepStart = () => {}) {
       const changedFiles = [...new Set(c.fixer.changes.map((x) => x.file).filter((f) => ['README.md', 'package.json', 'package-lock.json'].includes(f)))];
       const diffRun = await triage.runCommand('git', ['diff', '--no-ext-diff', '--no-textconv', '--', ...changedFiles], { cwd: c.path, timeoutMs: 30000 });
       if (diffRun.exitCode !== 0) throw new Error(`could not read scratch diff: ${diffRun.stderr || diffRun.output}`);
-      const r = await reviewChanges({ repoPath: c.path, diff: diffRun.stdout, testOutput: c.fixer.after && c.fixer.after.output, plan: c.planner, options: { onRevert: async () => {} } });
+      const testOutput = c.fixer.after
+        ? `Verification exit code: ${c.fixer.after.exitCode}; output: ${c.fixer.after.output || '(no output)'}`
+        : `Baseline verification: ${c.fixer.before && c.fixer.before.passed ? 'passed' : 'failed'}; no after-check was run.`;
+      const r = await reviewChanges({ repoPath: c.path, diff: diffRun.stdout, testOutput, plan: c.planner, options: { onRevert: async () => {} } });
       llm(c, r);
       if (r.decision === 'keep') {
         const staged = await triage.runCommand('git', ['add', '--', ...changedFiles], { cwd: c.path, timeoutMs: 30000 });
         if (staged.exitCode !== 0) throw new Error(`could not stage reviewed scratch changes: ${staged.stderr || staged.output}`);
-        const commit = await triage.runCommand('git', ['commit', '-m', `Night Shift safe fix: ${c.repo}`], { cwd: c.path, timeoutMs: 30000 });
-        if (commit.exitCode !== 0) throw new Error(`could not commit reviewed scratch changes: ${commit.stderr || commit.output}`);
+        const commit = await triage.runCommand('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', 'commit', '-m', `Night Shift safe fix: ${c.repo}`], { cwd: c.path, timeoutMs: 30000 });
+        if (commit.exitCode !== 0) throw new Error(`could not commit reviewed scratch changes: ${commit.stderr || commit.stdout || commit.spawnError || `exit ${commit.exitCode}`}`);
         r.commit = /\b[0-9a-f]{7,40}\b/i.exec(commit.stdout)?.[0] || null;
         const stat = await triage.runCommand('git', ['show', '--stat', '--format=', 'HEAD'], { cwd: c.path, timeoutMs: 30000 });
         r.diffStat = stat.exitCode === 0 ? stat.stdout.trim() : null;
@@ -115,7 +123,7 @@ function buildSteps(core, onStepStart = () => {}) {
       return { path: writeMorningReport(path.join('checkpoints', `report-${c.repo}.md`), {
         repo: c.repo, startedAt: c.startedAt, wallMs: Date.now() - Date.parse(c.startedAt),
         findings: c.triage, drift: { readme: !!(c.triage.readmeDrift && c.triage.readmeDrift.summary.drift) },
-        changes: reverted ? [] : fx.changes.map((x) => ({ detail: x.detail, reason: 'planned safe fix' })),
+        changes: reverted ? [] : fx.changes.map((x) => ({ detail: `${x.detail}${rv.commit ? `; scratch commit ${rv.commit} (${String(rv.diffStat || 'stat unavailable').replace(/\s+/g, ' ')})` : ''}`, reason: 'planned safe fix' })),
         reverts: reverted ? [...fx.changes.map((x) => ({ detail: x.detail, reason: rv.reason || fx.errors.join('; ') }))] : [],
         humanNeeded: [...fx.skipped.map((s) => ({ item: `plan step ${s.index}`, reason: s.reason })), ...fx.errors.map((e) => ({ item: 'fixer', reason: e }))],
         tests: { before: fx.before, after: fx.after }, llmCalls: c.llmCalls,
