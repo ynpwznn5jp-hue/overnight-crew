@@ -58,6 +58,49 @@ async function cdpSession(port) {
   return { send, close: () => ws.close() };
 }
 
+const SONAR_KEY = 'ynpwznn5jp-hue_overnight-crew';
+const SONAR_PAGE = `https://sonarcloud.io/summary/new_code?id=${SONAR_KEY}`;
+const ASSETS = path.join(VIDEO, 'assets');
+
+// Scene 4 input: a headless-Chrome screenshot of the public Sonar page plus the quality-gate JSON from the public API.
+// Both are saved under video/assets/ and committed, so the build still works offline (the saved copies are reused).
+async function captureSonar() {
+  fs.mkdirSync(ASSETS, { recursive: true });
+  const png = path.join(ASSETS, 'sonar-new-code.png');
+  const qgFile = path.join(ASSETS, 'sonar-quality-gate.json');
+  try {
+    const gate = await (await fetch(`https://sonarcloud.io/api/qualitygates/project_status?projectKey=${SONAR_KEY}`)).json();
+    const br = await (await fetch(`https://sonarcloud.io/api/project_branches/list?project=${SONAR_KEY}`)).json();
+    if (!gate.projectStatus) throw new Error('no projectStatus in API reply');
+    const main = (br.branches || []).find((b) => b.isMain) || {};
+    fs.writeFileSync(qgFile, `${JSON.stringify({ fetchedAt: new Date().toISOString(), page: SONAR_PAGE, api: `https://sonarcloud.io/api/qualitygates/project_status?projectKey=${SONAR_KEY}`, projectStatus: gate.projectStatus, mainBranch: { name: main.name, status: main.status, analysisDate: main.analysisDate, commit: main.commit && { sha: main.commit.sha, message: main.commit.message } } }, null, 2)}\n`);
+    const port = 9700 + Math.floor(Math.random() * 200);
+    const profile = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'ns-sonar-'));
+    const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--hide-scrollbars',
+      '--force-device-scale-factor=1', '--no-first-run', '--window-size=1600,830', 'about:blank'], { stdio: 'ignore' });
+    try {
+      const c = await cdpSession(port);
+      await c.send('Page.enable'); await c.send('Runtime.enable');
+      await c.send('Emulation.setDeviceMetricsOverride', { width: 1600, height: 830, deviceScaleFactor: 1, mobile: false });
+      await c.send('Page.navigate', { url: SONAR_PAGE });
+      const ev = (expression) => c.send('Runtime.evaluate', { expression, returnByValue: true });
+      let ok = false;
+      for (let i = 0; i < 90 && !ok; i += 1) { await sleep(500); ok = (await ev('/Passed/.test(document.body.innerText) && /overnight-crew/.test(document.body.innerText)')).result.value === true; }
+      if (!ok) throw new Error('Sonar page never showed a Passed gate (page may be cookie-walled or offline)');
+      // hide only the cookie-policy banner (page chrome); the quality-gate content itself is untouched
+      await ev("document.getElementById('onetrust-consent-sdk')?.remove()");
+      await sleep(2500);
+      const shot = await c.send('Page.captureScreenshot', { format: 'png' });
+      fs.writeFileSync(png, Buffer.from(shot.data, 'base64'));
+      c.close();
+      console.log(`sonar: screenshot ${path.relative(ROOT, png)} and ${path.relative(ROOT, qgFile)} (gate ${gate.projectStatus.status})`);
+    } finally { chrome.kill('SIGKILL'); fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }
+  } catch (e) {
+    if (!fs.existsSync(png) || !fs.existsSync(qgFile)) throw new Error(`Sonar capture failed and no saved copy in video/assets/: ${e.message}`);
+    console.log(`sonar: live capture failed (${e.message}); reusing saved video/assets/*`);
+  }
+}
+
 async function capture(previewTimes) {
   fs.rmSync(FRAMES, { recursive: true, force: true });
   fs.mkdirSync(FRAMES, { recursive: true });
@@ -119,6 +162,8 @@ function verify() {
     if (fs.existsSync(path.join(ROOT, 'runs/2026-12-19/run2-6h/orchestrator.jsonl'))) execFileSync('node', [path.join(__dirname, 'demo_extract.js')], { stdio: 'inherit' });
     else console.log('runs/ not present: reusing committed video/data.json');
   }
+  if (!process.argv.includes('--no-sonar')) await captureSonar();
+  if (process.argv.includes('--sonar-only')) return;
   const pv = process.argv.find((a) => a.startsWith('--preview='));
   if (pv) { await capture(pv.slice(10).split(',').map(Number)); console.log(`preview frames in ${FRAMES}`); return; }
   const frames = await capture();

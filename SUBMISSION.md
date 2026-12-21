@@ -68,7 +68,7 @@ Tirion wrote the crew modules and the crash-safety scripts and tests (`PROVENANC
 - `crew/fixer.js`: snapshot the lockfile in the `prepare` sub-step and fsync written files. The Tirion version recorded the lockfile original only after the sync, so a crash during the sync could not be rolled back.
 - `scripts/plug_check.js`: one check counted model calls per repo, but reviewer prompts do not name the repo. Found by running the harness.
 
-Not yet listed in `reports/hand-edits.md`: commit `6d74e8d` ("Fix reviewer commit handling and Sonar security findings", 2026-12-19 12:20 CST). It changed `crew/orchestrator.js`, `crew/reviewer.js`, `scripts/pii_check.py` and `scripts/redact_sessions.py`. No session export in `tirion-sessions/` covers it, so treat it as a non-Tirion edit. `TODO(CEO)`: add it to `reports/hand-edits.md` before submitting so the provenance record matches git.
+Commit `6d74e8d` ("Fix reviewer commit handling and Sonar security findings", 2026-12-19 12:20 CST) is listed in `reports/hand-edits.md`. It changed `crew/orchestrator.js`, `crew/reviewer.js`, `scripts/pii_check.py` and `scripts/redact_sessions.py`. It was written by the builder agent, not by Tirion; no session export in `tirion-sessions/` contains it, and the git author is the shared GitHub identity, so git alone cannot show that.
 
 An earlier first prototype (a fixed-script demo, no model calls) was rejected internally on 2026-12-19 as not meeting the rules and was replaced. It is not in the submitted history (`archive-v1/` is gitignored) and none of its output is used here. Source: `projects/hackathons/STATUS.md` (internal), `.gitignore`.
 
@@ -105,9 +105,10 @@ Two unattended runs were done on 2026-12-19 and 2026-12-20, both with `caffeinat
 - Quality gate on `main`: `OK` (API `https://sonarcloud.io/api/qualitygates/project_status?projectKey=ynpwznn5jp-hue_overnight-crew`, 2026-12-20 18:46 CST). Conditions: new reliability rating 1, new security rating 1, new maintainability rating 1, new duplicated lines 0.0 (limit 3), security hotspots reviewed 100.0.
 - Analysed: `main` at `6d74e8dfb5fbf82652690797c4490d4ba0bc352c`, 2026-12-19T18:22:43+0000, automatic analysis.
 - Measures: bugs 0, vulnerabilities 0, security hotspots 0, code smells 21 (open, for example `shell:S7688` in `scripts/setup_scratch.sh`), duplicated lines 0.0%, all three ratings 1.0, 1571 lines of code.
-- Sonar finding fixed: commit `6d74e8d` fixed security findings that Sonar reported in `crew/orchestrator.js`, `crew/reviewer.js`, `scripts/pii_check.py` and `scripts/redact_sessions.py`. That fix was made by hand, not in a Tirion session (section 7).
+- Sonar finding fixed: commit `6d74e8d` fixed security findings that Sonar reported in `crew/orchestrator.js`, `crew/reviewer.js`, `scripts/pii_check.py` and `scripts/redact_sessions.py`. That fix was made by the builder agent, not in a Tirion session (section 7).
 - The gate was not changed or weakened by us. We did not edit it. `TODO(CEO)`: confirm in the Sonar UI that the project's gate is the event's gate.
-- Not yet analysed: the three local commits after `6d74e8d` (morning report, demo video, crash safety) are not pushed. Re-check the gate after the push (section 12).
+- Shown in the demo video (scene 9): a real headless-Chrome screenshot of `https://sonarcloud.io/summary/new_code?id=ynpwznn5jp-hue_overnight-crew` (gate "Passed") and the gate JSON, saved in `video/assets/` on 2026-12-20. Only the cookie banner was hidden.
+- Not yet analysed: the local commits after `6d74e8d` (morning report, demo video, crash safety) are not pushed. Re-check the gate after the push (section 12).
 
 ## 10. Pull-the-plug test
 
@@ -121,18 +122,20 @@ Two unattended runs were done on 2026-12-19 and 2026-12-20, both with `caffeinat
 
 ## 11. Demo video
 
-- File: `video/night-shift-demo.mp4`. 2:50 (00:02:50.00), H.264, 1920x1080, 30 fps, 20,085,598 bytes (`ffmpeg -i`, 2026-12-20).
-- What it is: a replay rendered by headless Chrome from `video/replay.html` and `video/data.json`, which were extracted from the real run logs, then encoded with ffmpeg. It is not a screen recording, and its first caption says: "Replayed from real run logs. No screen recording." Rebuild: `node scripts/build_demo_video.js` (`video/README.md`).
-- Scenes (from `video/replay.html`): problem, the crew, the first real cycle that failed, run 1 and the reviewer bug, run 2 replay, results, provenance.
+- File: `video/night-shift-demo.mp4`. 2:55 (00:02:55.00), H.264, 1920x1080, 30 fps, 14,346,412 bytes (`ffmpeg -i`, 2026-12-20).
+- What it is: a replay rendered by headless Chrome from `video/replay.html` and `video/data.json`, which were extracted from the real run logs, then encoded with ffmpeg. It is not a screen recording, and its first caption says: "Replayed from real run logs, a recorded cast and a Tirion session export, rendered by script. Only the Sonar scene is a real screenshot (public page). This is not a screen recording." Rebuild: `node scripts/build_demo_video.js` (`video/README.md`).
+- Scenes (from `video/replay.html`, 175 s): title, problem, the crew, a Tirion session, the first real cycle that failed, run 1 and the reviewer bug, run 2 replay, results, the pull-the-plug test, SonarQube Cloud, provenance, end.
+- Tirion scene (22 s): session `crash-safe-journal` (`tirion-sessions/crash-safe-journal.json`) replayed from its export: prompt head, tool timeline, the generated `crew/journal.js`, a first test run with 21 of 22 passing, a one-line patch, then 22 of 22. It is a replay of the export, not a live session.
+- Pull-the-plug scene (32 s): `media/pull_the_plug.cast` on the left (kill -9 at 17.1 s on the cast clock, restart with the same command, `RESULT: 1/1 runs PASS`), and on the right the journal events of the stricken step from run 1 of `logs/pull-the-plug.log`, showing `SUBSTEP_REPLAYED` for the finished sub-steps. The right pane is another run of the same test, not the cast's own run, and the video says so. Totals shown: `RESULT: 3/3 runs PASS`, 52 PASS lines, 0 FAIL.
 - Hosted URL: `TODO(CEO)`: not uploaded anywhere yet. Needs Chris's account (YouTube or similar). Paste the public URL here and on the form.
-- **Gap against rule 07:** rule 07 says the video must "show Tirion, the agents running and the pull-the-plug test". This video shows the agents running (replayed from the logs) and a provenance slide that counts the Tirion sessions. It does not show a Tirion session being run, and it has no pull-the-plug scene or Sonar screen. See "Known gaps".
+- Rule 07: the video now shows Tirion (session replay plus the provenance table), the agents running (run 2 replay) and the pull-the-plug test. Remaining: no public URL yet (`TODO(CEO)`).
 
 ## 12. Links and paths
 
 - Repository: https://github.com/ynpwznn5jp-hue/overnight-crew (public, HTTP 200, MIT license per the GitHub API, 2026-12-20). First commit `56aad2c` is dated 2026-12-18 22:54 CST, inside the hackathon window.
 - Branch state: `origin/main` is at `6d74e8d`. Three commits exist only locally: `d2a8661` (morning report), `86fbad8` (demo video), `9c451fd` (crash-safe journal, pull-the-plug test), plus this file. `TODO(CEO)`: merge `feat/crash-safe-checkpointing` into `main` and push. Until then the public repo has no pull-the-plug script and no video.
 - SonarQube Cloud: https://sonarcloud.io/project/overview?id=ynpwznn5jp-hue_overnight-crew
-- Run logs: `runs/2026-12-19/run2-6h/` and `runs/2026-12-19/final-6h/` (`orchestrator.jsonl`, `nohup.out`, `orchestrator-state.json`), `runs/2026-12-19/RUN_INFO.md`. The `runs/` folder is currently untracked, so it is not on GitHub. `scripts/pii_check.py` reports 0 hits on every file in `runs/` (776 KB). `TODO(CEO)`: `git add runs/` and push (rule: "a `runs/` folder in the repo"). Note: `RUN_INFO.md` is out of date on run 1's end time and outcome; the morning report has the corrected numbers.
+- Run logs: `runs/2026-12-19/run2-6h/` and `runs/2026-12-19/final-6h/` (`orchestrator.jsonl`, `nohup.out`, `orchestrator-state.json`), `runs/2026-12-19/RUN_INFO.md`. `runs/2026-12-19/` (776 KB, 20 files) is committed on `feat/crash-safe-checkpointing`; `scripts/redact_sessions.py` made 0 redactions and `scripts/pii_check.py` reports 0 hits on every file. It reaches GitHub when the branch is pushed (`TODO(CEO)`). Note: `RUN_INFO.md` is out of date on run 1's end time and outcome and does not describe run 2; the morning report has the corrected numbers.
 - Morning report: `reports/morning-report.md` (also covers what went wrong).
 - Tirion sessions: `tirion-sessions/`; provenance: `PROVENANCE.md`; hand edits: `reports/hand-edits.md`.
 - Pull-the-plug: `scripts/pull-the-plug.sh`, `logs/pull-the-plug.log`, `media/pull_the_plug.cast`.
@@ -164,8 +167,8 @@ LinkedIn:
 
 ## 15. Known gaps (read before submitting)
 
-1. **Video vs rule 07.** The video has no pull-the-plug scene, no Tirion session scene and no Sonar scene. Fix: re-cut to 3:00 or less. About 40 s of `media/pull_the_plug.cast` or the `logs/pull-the-plug.log` transcript, about 20 s of a Tirion session from `tirion-sessions/` (the session exports are real), and the Sonar page. The replay scenes (manual cycle 18 s, run 1 18 s) can be shortened to make room. A builder task is needed.
-2. **`runs/` is not in the repo.** Rule 06 asks for the log in the repo. It is PII-clean. `git add runs/` and push.
+1. **RESOLVED (2026-12-20): video vs rule 07.** Re-cut to 2:55 with a Tirion session scene, a pull-the-plug scene and a Sonar scene (section 11). Still open: upload and public URL (`TODO(CEO)`).
+2. **RESOLVED (2026-12-20): `runs/`** is committed on the branch (rule 06). It is public only after the push (gap 3).
 3. **`main` on GitHub is behind.** Crash safety, pull-the-plug, the video and the morning report are on `feat/crash-safe-checkpointing` only. After the push, check that the Sonar gate is still `OK` on the new `main`.
 4. **Run 2 landed 0 fixes**, and 6.5 h of the logged span is a hung call. Both are in the morning report and in answers 8 and 13.
 5. **The pull-the-plug test is on fixtures with a stand-in model**, and the 6 h runs did not include the sub-step journal.
@@ -182,11 +185,11 @@ Status: MET = verified this session. PARTIAL / OPEN = see the note.
 |---|---|---|
 | 01 Solo or team up to 4 | Solo, GitHub `ynpwznn5jp-hue` | MET (name on form: TODO(CEO)) |
 | 02 Code, agents and Sonar project created during the hackathon (Dec 17 12:01 AM IST to Dec 23 11:59 PM IST) | First commit `56aad2c` 2026-12-18 22:54 CST; runs on 2026-12-19 and 2026-12-20; Sonar project live 2026-12-18 23:45 (internal STATUS note) | MET |
-| 03 Built with Tirion, agents run on Omega | `tirion-sessions/`, `PROVENANCE.md`; `crew/orchestrator.js` uses `@future-agi/omega-core` `AgentWorkflowRunner` | MET (hand edits listed in `reports/hand-edits.md`; `6d74e8d` still to be added) |
+| 03 Built with Tirion, agents run on Omega | `tirion-sessions/`, `PROVENANCE.md`; `crew/orchestrator.js` uses `@future-agi/omega-core` `AgentWorkflowRunner` | MET (hand edits listed in `reports/hand-edits.md`, including `6d74e8d`) |
 | 04 Public repo, open-source license, README, no secrets | GitHub API: `private: false`, MIT; `LICENSE`; `README.md`; `pii_check.py`: 0 hits; regex scan for common key formats over all 17 commits: no match | MET |
 | 05 Main passes the event's Sonar gate, gate not weakened | Sonar API: `OK` on `main` at `6d74e8d` | MET for `6d74e8d`; PARTIAL until the later commits are pushed and analysed |
-| 06 Agents run unattended at least 6 h, with a log | `runs/2026-12-19/run2-6h/orchestrator.jsonl` (6h 17m 51s of continuous cycles, 14h 10m 58s logged); `final-6h/` (6h 39m 11s); `reports/morning-report.md` | MET on the evidence; `runs/` NOT in the repo yet (OPEN) |
-| 07 Demo video of 3 min or less showing Tirion, agents running and the pull-the-plug test | `video/night-shift-demo.mp4`, 2:50 | PARTIAL: agents running yes; Tirion session and pull-the-plug scene no; no public URL |
+| 06 Agents run unattended at least 6 h, with a log | `runs/2026-12-19/run2-6h/orchestrator.jsonl` (6h 17m 51s of continuous cycles, 14h 10m 58s logged); `final-6h/` (6h 39m 11s); `reports/morning-report.md` | MET: `runs/2026-12-19/` committed on the branch (on GitHub after the push) |
+| 07 Demo video of 3 min or less showing Tirion, agents running and the pull-the-plug test | `video/night-shift-demo.mp4`, 2:55; scenes 3 (Tirion), 8 (pull the plug), 9 (Sonar) | MET on content; PARTIAL until it is uploaded (no public URL yet) |
 | 07 Feedback form | Section 13 drafts | OPEN: submit on the form (`TODO(CEO)`) |
 | 08 No employer code, data or secrets | Crew works only on three of our own repos (study-line, fix-my-site, print-shop); personal-data check `scripts/pii_check.py` | MET |
 | 09 No faked logs, staged demos or recycled projects | Logs are the raw `orchestrator.jsonl`; morning report recounts them and corrects earlier wrong numbers; video says it is a replay; the rejected first prototype is not submitted | MET to the best of our checks; the video is a replay, not a recording |
@@ -203,7 +206,7 @@ python3 scripts/pii_check.py              # pii_check: 0 hit(s)
 scripts/pull-the-plug.sh --runs 3         # RESULT: 3/3 runs PASS
 curl -s "https://sonarcloud.io/api/qualitygates/project_status?projectKey=ynpwznn5jp-hue_overnight-crew"   # "status":"OK"
 curl -s -o /dev/null -w "%{http_code}\n" https://github.com/ynpwznn5jp-hue/overnight-crew               # 200
-ffmpeg -i video/night-shift-demo.mp4 2>&1 | grep Duration                                                 # 00:02:50.00
+ffmpeg -i video/night-shift-demo.mp4 2>&1 | grep Duration                                                 # 00:02:55.00
 python3 - <<'E'
 import json
 ev = [json.loads(l) for l in open('runs/2026-12-19/run2-6h/orchestrator.jsonl') if l.startswith('{')]

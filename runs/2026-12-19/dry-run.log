@@ -1,0 +1,71 @@
+{"ts":"2026-12-19T16:41:18.927Z","event":"REPO_START","cycle":1,"repo":"study-line-dry"}
+{"ts":"2026-12-19T16:41:18.946Z","event":"CHECKPOINT","repo":"study-line-dry","superstep":0,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:41:18.947Z","event":"STEP_INPUT","repo":"study-line-dry","step":"triage","keys":["repo","path","startedAt","llmCalls","callId"]}
+{"ts":"2026-12-19T16:41:18.952Z","event":"STEP_START","repo":"study-line-dry","step":"triage"}
+(node:81443) [OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT] Warning: tool calls re-run on resume: no durable tool journal. Set up a tool journal, or move effects after the last workflowInterrupt() call; see https://docs.futureagi.com/docs/omega/orchestration/workflows-execution#pause-inside-a-tool-step
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"ts":"2026-12-19T16:41:19.981Z","event":"STEP_DONE","repo":"study-line-dry","step":"triage"}
+{"ts":"2026-12-19T16:41:19.987Z","event":"CHECKPOINT","repo":"study-line-dry","superstep":1,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:41:19.988Z","event":"STEP_INPUT","repo":"study-line-dry","step":"planner","keys":["repo","path","startedAt","llmCalls","callId","triage"]}
+{"ts":"2026-12-19T16:41:19.994Z","event":"STEP_START","repo":"study-line-dry","step":"planner"}
+PLUG_PULLED 2026-12-19T16:41:50Z planner pid=81443
+CREW_RESTARTED 2026-12-19T16:41:50Z pid=81579 checkpoint_step=planner
+{"ts":"2026-12-19T16:41:51.698Z","event":"REPO_RESUME","cycle":1,"repo":"study-line-dry","nextNodeIds":["night_shift_planner"],"current":{"cycle":1,"repo":"study-line-dry","step":"planner"}}
+{"ts":"2026-12-19T16:41:51.710Z","event":"STEP_INPUT","repo":"study-line-dry","step":"planner","keys":["repo","path","startedAt","llmCalls","callId","triage"]}
+{"ts":"2026-12-19T16:41:51.722Z","event":"STEP_START","repo":"study-line-dry","step":"planner"}
+(node:81579) [OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT] Warning: tool calls re-run on resume: no durable tool journal. Set up a tool journal, or move effects after the last workflowInterrupt() call; see https://docs.futureagi.com/docs/omega/orchestration/workflows-execution#pause-inside-a-tool-step
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"ts":"2026-12-19T16:42:25.926Z","event":"LLM_CALL","repo":"study-line-dry","model":"qwen2.5-coder:7b","promptEvalCount":4271,"evalCount":1024,"latencyMs":34203}
+{"ts":"2026-12-19T16:42:25.926Z","event":"STEP_DONE","repo":"study-line-dry","step":"planner"}
+{"ts":"2026-12-19T16:42:25.934Z","event":"CHECKPOINT","repo":"study-line-dry","superstep":2,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:42:25.935Z","event":"STEP_INPUT","repo":"study-line-dry","step":"fixer","keys":["repo","path","startedAt","llmCalls","callId","triage","planner"]}
+{"ts":"2026-12-19T16:42:25.940Z","event":"STEP_START","repo":"study-line-dry","step":"fixer"}
+{"ts":"2026-12-19T16:42:25.948Z","event":"CHECKPOINT","repo":"study-line-dry","superstep":3,"phase":"failed"}
+{"ts":"2026-12-19T16:42:25.949Z","event":"REPO_DONE","cycle":1,"repo":"study-line-dry","status":"failed"}
+{"ts":"2026-12-19T16:42:25.954Z","event":"REPO_START","cycle":1,"repo":"fix-my-site-dry"}
+{"ts":"2026-12-19T16:42:25.960Z","event":"CHECKPOINT","repo":"fix-my-site-dry","superstep":0,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:42:25.961Z","event":"STEP_INPUT","repo":"fix-my-site-dry","step":"triage","keys":["repo","path","startedAt","llmCalls","callId"]}
+{"ts":"2026-12-19T16:42:25.965Z","event":"STEP_START","repo":"fix-my-site-dry","step":"triage"}
+{"ts":"2026-12-19T16:42:25.991Z","event":"STEP_DONE","repo":"fix-my-site-dry","step":"triage"}
+{"ts":"2026-12-19T16:42:25.996Z","event":"CHECKPOINT","repo":"fix-my-site-dry","superstep":1,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:42:25.997Z","event":"STEP_INPUT","repo":"fix-my-site-dry","step":"planner","keys":["repo","path","startedAt","llmCalls","callId","triage"]}
+{"ts":"2026-12-19T16:42:26.001Z","event":"STEP_START","repo":"fix-my-site-dry","step":"planner"}
+{"ts":"2026-12-19T16:42:38.683Z","event":"LLM_CALL","repo":"fix-my-site-dry","model":"qwen2.5-coder:7b","promptEvalCount":1313,"evalCount":323,"latencyMs":12681}
+{"ts":"2026-12-19T16:42:38.683Z","event":"STEP_DONE","repo":"fix-my-site-dry","step":"planner"}
+{"ts":"2026-12-19T16:42:38.691Z","event":"CHECKPOINT","repo":"fix-my-site-dry","superstep":2,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:42:38.691Z","event":"STEP_INPUT","repo":"fix-my-site-dry","step":"fixer","keys":["repo","path","startedAt","llmCalls","callId","triage","planner"]}
+{"ts":"2026-12-19T16:42:38.697Z","event":"STEP_START","repo":"fix-my-site-dry","step":"fixer"}
+{"ts":"2026-12-19T16:42:39.048Z","event":"STEP_DONE","repo":"fix-my-site-dry","step":"fixer"}
+{"ts":"2026-12-19T16:42:39.056Z","event":"CHECKPOINT","repo":"fix-my-site-dry","superstep":3,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:42:39.057Z","event":"STEP_INPUT","repo":"fix-my-site-dry","step":"reviewer","keys":["repo","path","startedAt","llmCalls","callId","triage","planner","fixer"]}
+{"ts":"2026-12-19T16:42:39.062Z","event":"STEP_START","repo":"fix-my-site-dry","step":"reviewer"}
+{"ts":"2026-12-19T16:42:40.508Z","event":"LLM_CALL","repo":"fix-my-site-dry","model":"qwen2.5-coder:7b","promptEvalCount":412,"evalCount":26,"latencyMs":1445}
+{"ts":"2026-12-19T16:42:40.508Z","event":"STEP_DONE","repo":"fix-my-site-dry","step":"reviewer"}
+{"ts":"2026-12-19T16:42:40.515Z","event":"CHECKPOINT","repo":"fix-my-site-dry","superstep":4,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:42:40.515Z","event":"STEP_INPUT","repo":"fix-my-site-dry","step":"reporter","keys":["repo","path","startedAt","llmCalls","callId","triage","planner","fixer","reviewer"]}
+{"ts":"2026-12-19T16:42:40.523Z","event":"STEP_START","repo":"fix-my-site-dry","step":"reporter"}
+{"ts":"2026-12-19T16:42:40.523Z","event":"STEP_DONE","repo":"fix-my-site-dry","step":"reporter"}
+{"ts":"2026-12-19T16:42:40.529Z","event":"CHECKPOINT","repo":"fix-my-site-dry","superstep":5,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:42:40.535Z","event":"CHECKPOINT","repo":"fix-my-site-dry","superstep":6,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:42:40.541Z","event":"CHECKPOINT","repo":"fix-my-site-dry","superstep":6,"phase":"finished"}
+{"ts":"2026-12-19T16:42:40.541Z","event":"REPO_DONE","cycle":1,"repo":"fix-my-site-dry","status":"succeeded"}
+{"ts":"2026-12-19T16:42:40.547Z","event":"REPO_START","cycle":1,"repo":"print-shop-dry"}
+{"ts":"2026-12-19T16:42:40.553Z","event":"CHECKPOINT","repo":"print-shop-dry","superstep":0,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:42:40.553Z","event":"STEP_INPUT","repo":"print-shop-dry","step":"triage","keys":["repo","path","startedAt","llmCalls","callId"]}
+{"ts":"2026-12-19T16:42:40.559Z","event":"STEP_START","repo":"print-shop-dry","step":"triage"}
+{"ts":"2026-12-19T16:42:40.702Z","event":"STEP_DONE","repo":"print-shop-dry","step":"triage"}
+{"ts":"2026-12-19T16:42:40.708Z","event":"CHECKPOINT","repo":"print-shop-dry","superstep":1,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:42:40.708Z","event":"STEP_INPUT","repo":"print-shop-dry","step":"planner","keys":["repo","path","startedAt","llmCalls","callId","triage"]}
+{"ts":"2026-12-19T16:42:40.714Z","event":"STEP_START","repo":"print-shop-dry","step":"planner"}
+{"ts":"2026-12-19T16:43:18.349Z","event":"LLM_CALL","repo":"print-shop-dry","model":"qwen2.5-coder:7b","promptEvalCount":2030,"evalCount":981,"latencyMs":37635}
+{"ts":"2026-12-19T16:43:18.350Z","event":"STEP_DONE","repo":"print-shop-dry","step":"planner"}
+{"ts":"2026-12-19T16:43:18.355Z","event":"CHECKPOINT","repo":"print-shop-dry","superstep":2,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:43:18.356Z","event":"STEP_INPUT","repo":"print-shop-dry","step":"fixer","keys":["repo","path","startedAt","llmCalls","callId","triage","planner"]}
+{"ts":"2026-12-19T16:43:18.360Z","event":"STEP_START","repo":"print-shop-dry","step":"fixer"}
+{"ts":"2026-12-19T16:43:18.454Z","event":"STEP_DONE","repo":"print-shop-dry","step":"fixer"}
+{"ts":"2026-12-19T16:43:18.460Z","event":"CHECKPOINT","repo":"print-shop-dry","superstep":3,"phase":"after_superstep"}
+{"ts":"2026-12-19T16:43:18.461Z","event":"STEP_INPUT","repo":"print-shop-dry","step":"reviewer","keys":["repo","path","startedAt","llmCalls","callId","triage","planner","fixer"]}
+{"ts":"2026-12-19T16:43:18.466Z","event":"STEP_START","repo":"print-shop-dry","step":"reviewer"}
+{"ts":"2026-12-19T16:43:21.190Z","event":"CHECKPOINT","repo":"print-shop-dry","superstep":4,"phase":"failed"}
+{"ts":"2026-12-19T16:43:21.191Z","event":"REPO_DONE","cycle":1,"repo":"print-shop-dry","status":"failed"}
+{"ts":"2026-12-19T16:43:21.196Z","event":"CYCLE_DONE","cycle":1}

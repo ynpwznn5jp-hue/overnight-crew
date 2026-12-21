@@ -1,0 +1,72 @@
+{
+  "fetchedAt": "2026-12-21T01:10:54.927Z",
+  "page": "https://sonarcloud.io/summary/new_code?id=ynpwznn5jp-hue_overnight-crew",
+  "api": "https://sonarcloud.io/api/qualitygates/project_status?projectKey=ynpwznn5jp-hue_overnight-crew",
+  "projectStatus": {
+    "status": "OK",
+    "conditions": [
+      {
+        "status": "OK",
+        "metricKey": "new_reliability_rating",
+        "comparator": "GT",
+        "periodIndex": 1,
+        "errorThreshold": "1",
+        "actualValue": "1"
+      },
+      {
+        "status": "OK",
+        "metricKey": "new_security_rating",
+        "comparator": "GT",
+        "periodIndex": 1,
+        "errorThreshold": "1",
+        "actualValue": "1"
+      },
+      {
+        "status": "OK",
+        "metricKey": "new_maintainability_rating",
+        "comparator": "GT",
+        "periodIndex": 1,
+        "errorThreshold": "1",
+        "actualValue": "1"
+      },
+      {
+        "status": "OK",
+        "metricKey": "new_duplicated_lines_density",
+        "comparator": "GT",
+        "periodIndex": 1,
+        "errorThreshold": "3",
+        "actualValue": "0.0"
+      },
+      {
+        "status": "OK",
+        "metricKey": "new_security_hotspots_reviewed",
+        "comparator": "LT",
+        "periodIndex": 1,
+        "errorThreshold": "100",
+        "actualValue": "100.0"
+      }
+    ],
+    "periods": [
+      {
+        "index": 1,
+        "mode": "previous_version",
+        "date": "2026-12-19T14:15:59+0000"
+      }
+    ],
+    "ignoredConditions": false
+  },
+  "mainBranch": {
+    "name": "main",
+    "status": {
+      "qualityGateStatus": "OK",
+      "bugs": 0,
+      "vulnerabilities": 0,
+      "codeSmells": 21
+    },
+    "analysisDate": "2026-12-19T18:22:43+0000",
+    "commit": {
+      "sha": "6d74e8dfb5fbf82652690797c4490d4ba0bc352c",
+      "message": "Fix reviewer commit handling and Sonar security findings"
+    }
+  }
+}

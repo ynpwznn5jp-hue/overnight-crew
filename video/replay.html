@@ -1,7 +1,8 @@
 <!doctype html>
 <!--
   Night Shift demo replay. Pure function of time: window.renderAt(seconds) draws the frame.
-  ALL data comes from video/data.json, which scripts/demo_extract.js builds from the real run logs.
+  ALL data comes from video/data.json (scripts/demo_extract.js builds it from the real run logs, the pull-the-plug cast/log and a Tirion session export)
+  plus video/assets/sonar-* (scripts/build_demo_video.js captures them from the public SonarQube Cloud page and API).
   Live preview: serve the repo (python3 -m http.server) and open /video/replay.html (autoplays).
   Frame capture: scripts/build_demo_video.js calls renderAt(t) for every frame.
 -->
@@ -32,11 +33,13 @@
   .card p { font-size:21px; line-height:28px; color:#c7d2de; }
   .log { background:#070a0e; border:1px solid var(--line); border-radius:12px; padding:14px 18px; overflow:hidden; font-size:18px; line-height:22px; white-space:pre-wrap; word-break:break-all; }
   .log .l { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .log.pre .l { white-space:pre; }
   .log.wrap .l { white-space:pre-wrap; word-break:break-all; overflow:visible; margin-bottom:6px; }
   .e-STEP_START,.e-STEP_DONE { color:var(--cyan); } .e-CHECKPOINT,.e-STEP_INPUT { color:#5b6878; }
   .e-LLM_CALL { color:var(--purple); } .e-PLAN_READY { color:var(--blue); } .e-SCRATCH_COMMIT_SKIPPED { color:var(--amber); }
   .e-REPO_START { color:#e6edf3; } .e-REPO_DONE.ok,.e-CYCLE_DONE { color:var(--green); } .e-REPO_FAILED,.fail { color:var(--red); }
   table { border-collapse:collapse; width:100%; }
+  table.tight td { padding:5px 14px; } table.tight th { padding:8px 14px; }
   th, td { text-align:left; vertical-align:top; padding:12px 14px; border-bottom:1px solid var(--line); }
   th { color:var(--dim); font-weight:500; font-size:20px; letter-spacing:.06em; text-transform:uppercase; }
   td { font-size:20px; line-height:27px; color:#c7d2de; }
@@ -50,11 +53,12 @@
 </head>
 <body>
 <div id="hdr"><span><b>NIGHT SHIFT</b> &nbsp;/&nbsp; <span id="tag"></span></span><span id="clk" class="mono"></span></div>
+<img id="sonarimg" alt="SonarQube Cloud summary" style="position:absolute;display:none;left:60px;top:106px;width:1140px;height:591px;border:1px solid var(--line);border-radius:10px">
 <div id="scene"></div>
 <div id="bar"></div>
 <div id="cap"><div class="c"></div><div class="s mono"></div></div>
 <script>
-let D = null;
+let D = null; let Q = null;
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -73,16 +77,21 @@ function logLine(raw, cls) {
 
 // ---- scenes: [id, tag, duration seconds, caption, source] ----
 const SCENES = [
-  ['title', 'DEMO', 6, 'Replayed from real run logs. No screen recording.', 'video/data.json  <-  runs/2026-12-19/*/orchestrator.jsonl, reports/*.md, PROVENANCE.md'],
-  ['problem', '1 / PROBLEM', 14, 'Small repos drift while nobody is watching. The crew finds the drift and fixes only what is provably safe.', 'checkpoints/report-*.md (reporter output, cycle 18)  .  README.md "Safety boundary"'],
-  ['crew', '2 / THE CREW', 26, 'Five agents in one checkpointed Omega workflow, run per repo. Each line on the right is a real event from run 2, cycle 1.', 'crew/*.js doc comments  .  runs/2026-12-19/run2-6h/orchestrator.jsonl lines 1-30'],
-  ['manual', '3 / FIRST REAL CYCLE', 18, 'The first real cycle failed at the planner for all three repos. A one-line adapter fix, then the rerun passed.', 'reports/manual-cycle.md'],
-  ['run1', '4 / RUN 1: THE BUG', 18, 'Run 1 failed in the reviewer on 32 of 48 repo-runs. The fix landed an hour in, but the running process kept the old code.', 'runs/2026-12-19/final-6h/orchestrator.jsonl  .  git 6d74e8d'],
-  ['run2', '5 / RUN 2 REPLAY', 50, '', 'runs/2026-12-19/run2-6h/orchestrator.jsonl, every line replayed verbatim (fast-forward)'],
-  ['results', '6 / RESULTS', 18, 'What the logs prove, and what they do not.', 'counted from run2-6h/orchestrator.jsonl  .  reports/morning-report.md'],
-  ['prov', '7 / PROVENANCE', 14, 'The crew modules were written in headless Tirion sessions. Hand edits are listed, not hidden.', 'PROVENANCE.md  .  reports/hand-edits.md'],
-  ['end', 'END', 6, '', ''],
+  ['title', 'DEMO', 5, 'Replayed from real run logs, a recorded cast and a Tirion session export, rendered by script. Only the Sonar scene is a real screenshot (public page). This is not a screen recording.', 'video/data.json  <-  runs/2026-12-19/*/orchestrator.jsonl, media/pull_the_plug.cast, tirion-sessions/*.json  .  video/assets/sonar-*'],
+  ['problem', '1 / PROBLEM', 9, 'Small repos drift while nobody is watching. The crew finds the drift and fixes only what is provably safe.', 'checkpoints/report-*.md (reporter output, cycle 18)  .  README.md "Safety boundary"'],
+  ['crew', '2 / THE CREW', 16, 'Five agents in one checkpointed Omega workflow, run per repo. Each line on the right is a real event from run 2, cycle 1.', 'crew/*.js doc comments  .  runs/2026-12-19/run2-6h/orchestrator.jsonl lines 1-30'],
+  ['tirion', '3 / BUILT WITH TIRION', 22, 'One real Tirion session, replayed from its export: it writes crew/journal.js and its tests, fails one test, patches one line and passes 22 of 22.', 'tirion-sessions/crash-safe-journal.json (session export)  .  tirion-sessions/crash-safe-journal.log'],
+  ['manual', '4 / FIRST REAL CYCLE', 10, 'The first real cycle failed at the planner for all three repos. A one-line adapter fix, then the rerun passed.', 'reports/manual-cycle.md'],
+  ['run1', '5 / RUN 1: THE BUG', 12, 'Run 1 failed in the reviewer on 32 of 48 repo-runs. The fix landed an hour in, but the running process kept the old code.', 'runs/2026-12-19/final-6h/orchestrator.jsonl  .  git 6d74e8d'],
+  ['run2', '6 / RUN 2 REPLAY', 30, '', 'runs/2026-12-19/run2-6h/orchestrator.jsonl, every line replayed verbatim (fast-forward)'],
+  ['results', '7 / RESULTS', 12, 'What the logs prove, and what they do not.', 'counted from run2-6h/orchestrator.jsonl  .  reports/morning-report.md'],
+  ['plug', '8 / PULL THE PLUG', 32, 'The pull-the-plug test: kill -9 the crew in the middle of a fix, restart with the same command. It resumes at the same sub-step and redoes nothing.', 'media/pull_the_plug.cast (recorded run)  .  logs/pull-the-plug.log (3 runs)  .  scripts/pull-the-plug.sh'],
+  ['sonar', '9 / SONARQUBE CLOUD', 14, 'Real headless-Chrome screenshot of the public SonarQube Cloud page, with the quality-gate JSON from its public API, captured when the video was built.', 'video/assets/sonar-new-code.png  .  video/assets/sonar-quality-gate.json'],
+  ['prov', '10 / PROVENANCE', 9, 'The crew modules were written in headless Tirion sessions. Hand edits are listed, not hidden.', 'PROVENANCE.md  .  reports/hand-edits.md'],
+  ['end', 'END', 4, '', ''],
 ];
+// Scenes were authored at these lengths; shorter scenes play their animation faster (pace = native / actual).
+const NATIVE = { title: 6, problem: 14, crew: 26, tirion: 22, manual: 18, run1: 18, run2: 50, results: 18, plug: 32, sonar: 14, prov: 14, end: 6 };
 let T0 = []; { let a = 0; SCENES.forEach((s) => { T0.push(a); a += s[2]; }); var TOTAL = a; }
 
 const R = {}; // scene renderers return {html, cap?}
@@ -225,16 +234,80 @@ R.results = (u) => {
   return h;
 };
 
+const interp = (kf, x) => { if (x <= kf[0][0]) return kf[0][1]; for (let k = 1; k < kf.length; k += 1) { if (x <= kf[k][0]) { const [a, b] = [kf[k - 1], kf[k]]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } } return kf[kf.length - 1][1]; };
+
+R.tirion = (u) => {
+  const T = D.tirion;
+  const KF = [[0, 3], [4.1, 4.4], [37.07, 6.2], [37.3, 6.8], [41.4, 10.2], [41.7, 10.8]];
+  const rowOn = (r) => u >= interp(KF, r.off);
+  const nCode = clamp(Math.floor((u - 6.2) / 0.14), 0, 15);
+  const code = T.moduleHead.slice(0, nCode).map((l, i) => `<div class="l"><span style="color:#5b6878">${String(i + 1).padStart(2)}  </span>${esc(l)}</div>`).join('');
+  const term = [];
+  if (u >= 6.9) { term.push(['dim', `$ node --check crew/journal.js && node --test test/journal.test.js      (exit ${T.firstRun.exit})`]); T.firstRun.lines.slice(0, 7).forEach((l) => term.push(['fail', l])); }
+  if (u >= 10.2) { term.push(['dim', `tirion: apply_patch ${T.patch.path}`]); term.push(['red', `- ${T.patch.search}`]); term.push(['ok', `+ ${T.patch.replace}`]); }
+  if (u >= 10.9) { term.push(['dim', `$ node --check crew/journal.js; node --test test/journal.test.js      (exit ${T.secondRun.exit})`]); T.secondRun.lines.forEach((l) => term.push(['ok', l])); }
+  const col = { dim: 'var(--dim)', fail: 'var(--red)', red: 'var(--red)', ok: 'var(--green)' };
+  const rows = T.timeline.map((r) => `<div class="mono" style="font-size:17px;line-height:27px;opacity:${rowOn(r) ? 1 : 0};white-space:pre;overflow:hidden;text-overflow:ellipsis"><span style="color:var(--dim)">+${r.off.toFixed(1).padStart(4)}s</span> <span style="color:var(--cyan)">${esc(r.tool.padEnd(11))}</span> <span style="color:${r.exit === 1 ? 'var(--red)' : (r.exit === 0 ? 'var(--green)' : '#c7d2de')}">${esc(r.what)}${r.exit === null ? '' : ` (exit ${r.exit})`}</span></div>`).join('');
+  return `<div style="display:grid;grid-template-columns:740px 1fr;gap:22px">
+   <div><div class="mono" style="color:var(--dim);font-size:17px;margin-bottom:6px">PROMPT to Tirion (first ${T.promptHead.length} of ${T.promptChars} characters)</div>
+    <div class="log wrap mono" style="height:330px;font-size:16px;line-height:21px;color:#c7d2de;word-break:normal;overflow-wrap:anywhere">${esc(typed(T.promptHead, u, 0.3, 140)).replace(/\n/g, '<br>')}</div>
+    <div class="mono" style="color:var(--dim);font-size:17px;margin:14px 0 6px">SESSION ${esc(T.session)}  .  ${esc(T.model)}</div>
+    <div class="log pre mono" style="height:${T.timeline.length * 27 + 28}px;padding:12px 14px">${rows}</div></div>
+   <div><div class="mono" style="color:var(--dim);font-size:17px;margin-bottom:6px">${esc(T.modulePath)} as written by Tirion (first ${nCode} of the file's lines, ${T.moduleBytes} bytes in all)</div>
+    <div class="log pre mono" style="height:${15 * 21 + 26}px;font-size:16px;line-height:21px;color:#c7d2de">${code}</div>
+    <div class="mono" style="color:var(--dim);font-size:17px;margin:14px 0 6px">TEST RUNS inside the session</div>
+    <div class="log pre mono" style="height:${16 * 22 + 24}px;font-size:16px;line-height:22px">${term.map(([c, l]) => `<div class="l" style="color:${col[c]}">${esc(l)}</div>`).join('')}</div></div></div>
+   <div class="mono" style="margin-top:16px;font-size:23px;color:var(--green);opacity:${u > 16 ? 1 : 0}">tirion: completed in ${T.seconds}s, ${T.toolCalls} tool calls, ${T.files} files. First test run ${T.firstRun.lines.find((l) => /pass \d/.test(l)).replace('ℹ pass ', '')}/${T.firstRun.lines.find((l) => /tests \d/.test(l)).replace('ℹ tests ', '')}, one patch, second run ${T.secondRun.lines.find((l) => /pass \d/.test(l)).replace('ℹ pass ', '')}/${T.secondRun.lines.find((l) => /tests \d/.test(l)).replace('ℹ tests ', '')}.</div>`;
+};
+
+R.plug = (u) => {
+  const P = D.plug;
+  const c = interp([[0, 0], [3, 1.7], [9, P.killT], [16, P.castSeconds]], u);
+  const shown = P.cast.filter((x) => x.t <= c + 1e-6);
+  const cls = (t) => (/^STEP/.test(t) ? 'color:#fff;font-weight:700' : (/^PASS killed/.test(t) ? 'color:var(--red);font-weight:700' : (/^PASS/.test(t) ? 'color:var(--green)' : 'color:var(--dim)')));
+  const left = shown.map((x) => `<div class="l" style="${cls(x.text)}">${esc(x.text)}</div>`).join('');
+  const X = P.excerpt; const kI = X.killIdx;
+  const ex = [];
+  X.lines.forEach((l, i) => {
+    const on = i < kI ? u >= 1 + i * 0.5 : u >= 9.6 + (i - kI) * 0.34;
+    if (i === kI && u >= 9) ex.push(`<div class="l" style="color:var(--red);font-weight:700;margin-top:6px">--- kill -9: ${esc(X.killLine)} ---</div><div class="l" style="color:var(--red);font-weight:700;margin-bottom:6px">--- restart, same command ---</div>`);
+    if (!on) return;
+    let st = 'color:var(--dim)';
+    if (/SUBSTEP_REPLAYED/.test(l)) st = 'color:var(--green);font-weight:700'; else if (/REPO_RESUME/.test(l)) st = 'color:var(--amber);font-weight:700'; else if (/STEP_START|STEP_DONE|REPO_DONE/.test(l)) st = 'color:var(--cyan)'; else if (/SUBSTEP_DONE/.test(l)) st = 'color:#c7d2de';
+    ex.push(`<div class="l" style="${st}">${esc(l)}</div>`);
+  });
+  const t = P.totals;
+  const mode = u < 3 ? '1x' : (u < 9 ? 'fast-forward: the 15 s wait is shown in 6 s' : '0.35x');
+  return `<div style="display:grid;grid-template-columns:1000px 780px;gap:20px">
+   <div style="min-width:0"><div class="mono" style="color:var(--dim);font-size:17px;margin-bottom:6px">${esc(P.title)}  .  cast clock ${c.toFixed(1).padStart(4)} s  .  ${mode}</div>
+    <div class="log pre mono" style="height:690px;font-size:14px;line-height:20px">${left}</div></div>
+   <div style="min-width:0"><div class="mono" style="color:var(--dim);font-size:17px;margin-bottom:6px">events of the stricken step, ${esc(X.runLabel)} (another run of the same test)</div>
+    <div class="log pre mono" style="height:690px;font-size:15px;line-height:22px">${ex.join('')}</div></div></div>
+   <div class="mono" style="margin-top:14px;font-size:26px;color:var(--green);opacity:${u > 16.5 ? 1 : 0}">${esc(t.result)}  .  ${t.pass} PASS lines, ${t.fail} FAIL lines in logs/pull-the-plug.log  .  every completed step and sub-step replayed, none redone</div>`;
+};
+
+R.sonar = (u) => {
+  const gate = Q.projectStatus; const mb = Q.mainBranch || {}; const st = mb.status || {};
+  const label = { new_reliability_rating: 'Reliability rating, new code', new_security_rating: 'Security rating, new code', new_maintainability_rating: 'Maintainability rating, new code', new_duplicated_lines_density: 'Duplicated lines, new code', new_security_hotspots_reviewed: 'Security hotspots reviewed' };
+  const fmt = (c) => { const rating = /rating/.test(c.metricKey); const v = rating ? 'ABCDE'[Number(c.actualValue) - 1] : `${c.actualValue}%`; return `${v}  (fails if ${c.comparator === 'GT' ? '>' : '<'} ${rating ? 'ABCDE'[Number(c.errorThreshold) - 1] : c.errorThreshold + '%'})`; };
+  let h = `<div style="margin-left:1180px;width:620px"><div class="mono" style="color:var(--dim);font-size:19px">quality gate, from the public API</div>
+   <div class="mono" style="font-size:76px;line-height:96px;color:${gate.status === 'OK' ? 'var(--green)' : 'var(--red)'}">${esc(gate.status)}</div>`;
+  gate.conditions.forEach((c, i) => { h += `<div style="opacity:${u > 1.2 + i * 0.7 ? 1 : 0};margin-top:12px"><div style="font-size:20px;color:var(--dim)">${esc(label[c.metricKey] || c.metricKey)}</div><div class="mono" style="font-size:22px;color:${c.status === 'OK' ? 'var(--green)' : 'var(--red)'}">${esc(c.status)}  ${esc(fmt(c))}</div></div>`; });
+  h += `<div class="mono" style="margin-top:24px;font-size:19px;line-height:27px;color:#c7d2de;opacity:${u > 5.5 ? 1 : 0}">main branch: ${st.bugs} bugs, ${st.vulnerabilities} vulnerabilities, <span style="color:var(--amber)">${st.codeSmells} code smells</span><br>analysed commit ${esc((mb.commit && mb.commit.sha || '').slice(0, 7))}  ${esc((mb.analysisDate || '').slice(0, 10))}<br>no coverage measured</div></div>`;
+  return h;
+};
+
 R.prov = (u) => {
   const p = D.provenance;
-  let h = `<table><tr><th>Session export</th><th>Outcome</th><th>Tool calls</th><th>Model</th><th>Wrote / edited</th></tr>`;
+  let h = `<table class="tight"><tr><th>Session export</th><th>Outcome</th><th>Tool calls</th><th>Model</th><th>Wrote / edited</th></tr>`;
   p.rows.forEach((r, i) => { h += `<tr style="opacity:${u > 0.4 + i * 0.5 ? 1 : 0}"><td class="mono" style="font-size:20px">${esc(r[0])}</td><td class="mono" style="font-size:20px;color:${r[2] === 'completed' ? 'var(--green)' : 'var(--amber)'}">${esc(r[2])}</td><td class="mono" style="font-size:20px">${esc(r[3])}</td><td class="mono" style="font-size:20px">${esc(r[4])}</td><td class="mono" style="font-size:18px">${esc(r[5])}</td></tr>`; });
-  h += `</table><div style="margin-top:24px;font-size:30px;line-height:42px;opacity:${u > 5.4 ? 1 : 0}">${p.rows.length} Tirion sessions, ${p.toolCalls} tool calls. Hand edits after generation: <span class="mono" style="font-size:25px;color:var(--amber)">${D.handEdits.map(esc).join(', ')}</span></div>`;
+  h += `</table><div style="margin-top:16px;font-size:27px;line-height:36px;opacity:${u > 5.4 ? 1 : 0}">${p.rows.length} Tirion sessions, ${p.toolCalls} tool calls. Hand edits after generation: <span class="mono" style="font-size:21px;color:var(--amber)">${[...new Set(D.handEdits)].map(esc).join(', ')}</span></div>
+   <div style="margin-top:12px;font-size:26px;line-height:34px;opacity:${u > 7 ? 1 : 0}">Commit <span class="mono" style="color:var(--amber)">${esc(D.fixCommit.hash)}</span> (the reviewer and Sonar fixes) was written by the builder agent, not by Tirion. It is listed in reports/hand-edits.md.</div>`;
   return h;
 };
 
 R.end = (u) => `<div style="padding-top:190px"><h1 style="font-size:96px">Night Shift</h1>
-  <div class="sub" style="margin-top:30px">Every log line and number on screen was read from the real run logs and reports by <span class="mono" style="color:var(--green);font-size:32px">scripts/build_demo_video.js</span></div>
+  <div class="sub" style="margin-top:30px">Every log line and number on screen was read from the real run logs, the pull-the-plug cast and a Tirion session export by <span class="mono" style="color:var(--green);font-size:32px">scripts/build_demo_video.js</span></div>
   <div class="sub mono" style="margin-top:40px;font-size:30px;color:var(--green)">${esc(D.repoUrl)}</div></div>`;
 
 function dynamicText() {
@@ -244,12 +317,14 @@ function dynamicText() {
 window.renderAt = function (t) {
   t = clamp(t, 0, TOTAL - 0.001);
   let i = SCENES.length - 1; while (T0[i] > t) i -= 1;
-  const [id, tag, dur, cap, src] = SCENES[i]; const u = t - T0[i];
-  const fade = Math.min(1, u / 0.35, (dur - u) / 0.35);
+  const [id, tag, dur, cap, src] = SCENES[i]; const ur = t - T0[i];
+  const fade = Math.min(1, ur / 0.35, (dur - ur) / 0.35);
+  const u = ur * (NATIVE[id] / dur);
   $('tag').textContent = tag;
   $('clk').textContent = `${String(Math.floor(t / 60)).padStart(1, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')} / ${Math.floor(TOTAL / 60)}:${String(Math.round(TOTAL % 60)).padStart(2, '0')}`;
   $('scene').style.opacity = clamp(fade * 1.0, 0, 1);
   $('scene').innerHTML = R[id](u);
+  $('sonarimg').style.display = id === 'sonar' ? 'block' : 'none'; $('sonarimg').style.opacity = clamp(fade, 0, 1);
   $('cap').style.display = cap || src ? 'block' : 'none';
   let c = cap;
   if (id === 'run2') c = u < 24 ? 'Run 2 fast-forward: every logged event, in order, from the start of the unattended run.' : (u < 34 ? 'Cycle 16: the study-line planner call hangs. The log goes silent while the clock keeps moving.' : 'The call finally errors out, and the crew carries on through cycles 17 and 18.');
@@ -259,7 +334,9 @@ window.renderAt = function (t) {
   return { scene: id, u, total: TOTAL };
 };
 
-window.ready = fetch('data.json').then((r) => r.json()).then((d) => { D = d; dynamicText(); return document.fonts.ready; }).then(() => {
+window.ready = Promise.all([fetch('data.json').then((r) => r.json()), fetch('assets/sonar-quality-gate.json').then((r) => r.json()),
+  new Promise((res, rej) => { const im = $('sonarimg'); im.onload = res; im.onerror = () => rej(new Error('assets/sonar-new-code.png missing')); im.src = 'assets/sonar-new-code.png'; })])
+  .then(([d, q]) => { D = d; Q = q; dynamicText(); return document.fonts.ready; }).then(() => {
   window.TOTAL = TOTAL;
   const q = new URLSearchParams(location.search);
   if (q.has('t')) window.renderAt(parseFloat(q.get('t')));

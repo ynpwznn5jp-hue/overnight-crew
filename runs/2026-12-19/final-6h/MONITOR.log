@@ -1,0 +1,66 @@
+
+--- monitor 2026-12-19 11:38:15 CST ---
+86882 34:34 S    node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25
+   19314 runs/2026-12-19/final-6h/nohup.out
+-rw-r--r--@ 1 user  staff    112 Dec 19 11:31 runs/2026-12-19/final-6h/orchestrator-state.json
+-rw-r--r--@ 1 user  staff  18948 Dec 19 11:31 runs/2026-12-19/final-6h/orchestrator.jsonl
+
+--- monitor 2026-12-19 12:08:15 CST ---
+86882 01:04:34 S    node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25
+   28788 runs/2026-12-19/final-6h/nohup.out
+-rw-r--r--@ 1 user  staff    112 Dec 19 11:58 runs/2026-12-19/final-6h/orchestrator-state.json
+-rw-r--r--@ 1 user  staff  28422 Dec 19 11:58 runs/2026-12-19/final-6h/orchestrator.jsonl
+
+--- monitor 2026-12-19 12:38:15 CST ---
+86882 01:34:34 S    node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25
+   38262 runs/2026-12-19/final-6h/nohup.out
+-rw-r--r--@ 1 user  staff    112 Dec 19 12:25 runs/2026-12-19/final-6h/orchestrator-state.json
+-rw-r--r--@ 1 user  staff  37896 Dec 19 12:25 runs/2026-12-19/final-6h/orchestrator.jsonl
+
+--- monitor 2026-12-19 13:08:16 CST ---
+86882 02:04:35 S    node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25
+   47736 runs/2026-12-19/final-6h/nohup.out
+-rw-r--r--@ 1 user  staff    112 Dec 19 12:51 runs/2026-12-19/final-6h/orchestrator-state.json
+-rw-r--r--@ 1 user  staff  47370 Dec 19 12:51 runs/2026-12-19/final-6h/orchestrator.jsonl
+
+--- monitor 2026-12-19 13:38:16 CST ---
+86882 02:34:35 S    node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25
+   57210 runs/2026-12-19/final-6h/nohup.out
+-rw-r--r--@ 1 user  staff    112 Dec 19 13:18 runs/2026-12-19/final-6h/orchestrator-state.json
+-rw-r--r--@ 1 user  staff  56844 Dec 19 13:18 runs/2026-12-19/final-6h/orchestrator.jsonl
+
+--- monitor 2026-12-19 14:08:16 CST ---
+86882 03:04:35 S    node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25
+   66684 runs/2026-12-19/final-6h/nohup.out
+-rw-r--r--@ 1 user  staff    112 Dec 19 13:44 runs/2026-12-19/final-6h/orchestrator-state.json
+-rw-r--r--@ 1 user  staff  66318 Dec 19 13:44 runs/2026-12-19/final-6h/orchestrator.jsonl
+
+--- monitor 2026-12-19 14:38:16 CST ---
+86882 03:34:35 S    node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25
+   85632 runs/2026-12-19/final-6h/nohup.out
+-rw-r--r--@ 1 user  staff    113 Dec 19 14:38 runs/2026-12-19/final-6h/orchestrator-state.json
+-rw-r--r--@ 1 user  staff  85266 Dec 19 14:38 runs/2026-12-19/final-6h/orchestrator.jsonl
+
+--- monitor 2026-12-19 15:08:16 CST ---
+86882 04:04:35 S    node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25
+   95115 runs/2026-12-19/final-6h/nohup.out
+-rw-r--r--@ 1 user  staff    113 Dec 19 15:04 runs/2026-12-19/final-6h/orchestrator-state.json
+-rw-r--r--@ 1 user  staff  94749 Dec 19 15:04 runs/2026-12-19/final-6h/orchestrator.jsonl
+
+--- monitor 2026-12-19 15:38:17 CST ---
+86882 04:34:36 S    node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25
+  104598 runs/2026-12-19/final-6h/nohup.out
+-rw-r--r--@ 1 user  staff     113 Dec 19 15:30 runs/2026-12-19/final-6h/orchestrator-state.json
+-rw-r--r--@ 1 user  staff  104232 Dec 19 15:30 runs/2026-12-19/final-6h/orchestrator.jsonl
+
+--- monitor 2026-12-19 16:08:17 CST ---
+86882 05:04:36 S    node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25
+  114081 runs/2026-12-19/final-6h/nohup.out
+-rw-r--r--@ 1 user  staff     113 Dec 19 15:57 runs/2026-12-19/final-6h/orchestrator-state.json
+-rw-r--r--@ 1 user  staff  113715 Dec 19 15:57 runs/2026-12-19/final-6h/orchestrator.jsonl
+
+--- monitor 2026-12-19 16:38:17 CST ---
+86882 05:34:36 S    node crew/orchestrator.js --repos study-line,fix-my-site,print-shop --interval-min 25
+  123564 runs/2026-12-19/final-6h/nohup.out
+-rw-r--r--@ 1 user  staff     113 Dec 19 16:23 runs/2026-12-19/final-6h/orchestrator-state.json
+-rw-r--r--@ 1 user  staff  123198 Dec 19 16:23 runs/2026-12-19/final-6h/orchestrator.jsonl
