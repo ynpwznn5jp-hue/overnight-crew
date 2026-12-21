@@ -7,6 +7,11 @@ are listed in `reports/hand-edits.md`.
 
 | Session export | Tirion session id | Outcome | Tool calls | Model | Files written/edited |
 |---|---|---|---|---|---|
+| `crash-safe-fixer` | `sess_b338129f91e4ea0f` | ? | ? |  | `crew/fixer.js`, `test/fixer-journal.test.js` |
+| `crash-safe-harness-helpers` | `sess_ffb37442c73786dd` | ? | ? |  | `scripts/fake_ollama.js`, `scripts/plug_check.js`, `test/plug-check.test.js` |
+| `crash-safe-journal` | `sess_11dbffd4577d8dd7` | ? | ? |  | `crew/journal.js`, `crew/journal.js, test/journal.test.js`, `test/journal.test.js` |
+| `crash-safe-orchestrator` | `sess_aa7774b3496b6ffa` | ? | ? |  | `crew/orchestrator.js`, `test/orchestrator-resume.test.js` |
+| `crash-safe-pull-the-plug` | `sess_9675d8c598e97e53` | ? | ? |  | `scripts/pull-the-plug.sh` |
 | `fixer` | `sess_ff8d798bfe48128c` | completed | 5 | claude-sonnet-5-5 | `crew/fixer.js` |
 | `orchestrator-checkpoint` | `sess_133196cf4ee91d9f` | completed | 7 | claude-sonnet-5-5 | `crew/orchestrator.js` |
 | `orchestrator-loop` | `sess_5d52a3c1e13ef18d` | completed | 6 | claude-sonnet-5-5 | `crew/orchestrator.js` |
@@ -19,12 +24,21 @@ are listed in `reports/hand-edits.md`.
 ## Files in the repo that a Tirion session wrote
 
 - `crew/fixer.js`
+- `crew/journal.js` (not tracked / scratch)
+- `crew/journal.js, test/journal.test.js` (not tracked / scratch)
 - `crew/orchestrator.js`
 - `crew/planner.js`
 - `crew/reporter.js`
 - `crew/reviewer.js`
 - `crew/triage.js`
+- `scripts/fake_ollama.js` (not tracked / scratch)
+- `scripts/plug_check.js` (not tracked / scratch)
+- `scripts/pull-the-plug.sh` (not tracked / scratch)
 - `scripts/setup_scratch.sh`
+- `test/fixer-journal.test.js` (not tracked / scratch)
+- `test/journal.test.js` (not tracked / scratch)
+- `test/orchestrator-resume.test.js` (not tracked / scratch)
+- `test/plug-check.test.js` (not tracked / scratch)
 
 Note: a session with outcome `failed` may still have written files before it stopped (for
 example, a provider stream disconnect after the edits); those files were then completed in a

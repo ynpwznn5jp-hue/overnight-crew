@@ -1,0 +1,20 @@
+tirion: session sess_b338129f91e4ea0f
+tool: read_slice
+tool: grep, applySafeFixes|night-shift-scratch-copy|chdir
+tool: apply_patch, crew/fixer.js
+tool: write_file, test/fixer-journal.test.js
+tool: shell, node --check crew/fixer.js && npm test 2>&1 | tail -15
+`crew/fixer.js` now journals its sub-steps. `node --check crew/fixer.js` passed with no output. `npm test` exited 0, and its last lines were `ℹ tests 44`, `ℹ pass 44`, `ℹ fail 0`, `ℹ cancelled 0`, `ℹ skipped 0`. I didn't re-run `test/crew.test.js` on its own. It ran as part of `npm test`.
+
+**Changes in `crew/fixer.js`**
+- `applySafeFixes(repoPath, plan, runTests, syncDependencies = null, journal = noopJournal)` journals `baseline-tests`, `prepare`, `write-files`, `lock-sync` and `after-tests`, in that order, as you specified.
+- I split the function into helpers: `planChanges`, `journaledPlan`, `syncLockfile`, `applyPlan`, `restoreOriginals`, and two small relative-path/base64 converters. All recorded paths are repo-relative and originals are base64.
+- `restore()` is not journaled, and it writes the original bytes back for every entry in `originals`.
+
+**New file `test/fixer-journal.test.js`**
+It has four tests, covering your cases (a) to (d) and using the same scratch-repo fixture style as `test/crew.test.js`.
+
+**Assumptions to check**
+- **Simulated crash:** a `runTests` that throws on its second call is caught by the existing `catch`, which restores the README. A real kill would never reach that restore. After the first run, the crash tests re-write the edited README to reproduce the post-kill state.
+- **Crash during the lock sync:** if the process dies mid-sync, nothing is recorded for `lock-sync`. On restart the lockfile original is read from disk, which may already be partly modified. Your spec records `lockOriginal` only inside the `lock-sync` result, so I kept it that way.
+tirion: completed in 1m 07s, 5 tool calls, 3 files, claude-sonnet-5-5, 118,036 input and 10,725 output tokens, $0.22, session sess_b338129f91e4ea0f

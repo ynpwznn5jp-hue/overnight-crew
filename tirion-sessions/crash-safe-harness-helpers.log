@@ -1,0 +1,35 @@
+tirion: session sess_ffb37442c73786dd
+tool: shell, cd crew && wc -l *.js && cat orchestrator.js && cat planner.js reviewer.js; ls ../scripts ../test; cat ../package.json
+tool: shell, cd crew && sed -n 100,152p planner.js; sed -n 1,140p reviewer.js; ls ../scripts ../test; cat ../package.json; cat journal.js
+tool: write_file, ~/Ventures/projects/night-shift/repo/scripts/fake_ollama.js
+tool: write_file, ~/Ventures/projects/night-shift/repo/scripts/plug_check.js
+tool: shell, cd ~/Ventures/projects/night-shift/repo && grep -n "journal.step(" crew/*.js | cut -c1-160; sed -n 1,40p test/orchestrator-resume.test.js
+tool: apply_patch, ~/Ventures/projects/night-shift/repo/scripts/plug_check.js
+tool: write_file, ~/Ventures/projects/night-shift/repo/test/plug-check.test.js
+tool: shell, node --check scripts/fake_ollama.js && node --check scripts/plug_check.js && node --test test/plug-check.test.js 2>&1 | tail -60
+tool: apply_patch, ~/Ventures/projects/night-shift/repo/scripts/plug_check.js
+tool: shell, node --check scripts/fake_ollama.js && node --check scripts/plug_check.js && node --test test/plug-check.test.js 2>&1 | grep -E "^(✖|ℹ|# )|not ok" | head -30
+tool: shell, node --check scripts/fake_ollama.js && echo check1 ok && node --check scripts/plug_check.js && echo check2 ok; npm test 2>&1 | grep -E "^ℹ (tests|suites|pass|fail|cancelled|skipped|todo)"; git status --short
+I added `scripts/fake_ollama.js`, `scripts/plug_check.js` and `test/plug-check.test.js`, and edited no existing files. `node --check` passed on both scripts, and the full `npm test` run passed.
+
+`npm test` summary lines:
+```
+ℹ tests 70
+ℹ suites 0
+ℹ pass 70
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+```
+
+The new test file has 21 tests. They cover every failure mode you listed. They also cover `wait-substep` returning FOUND and TIMEOUT, `inflight`, `excerpt`, and the `fake_ollama.js` round trip through `parsePlan` and `parseVerdict` followed by SIGTERM.
+
+I made these assumptions where the spec was silent:
+- **`completed` check:** a missing `current` key counts as null. The orchestrator replaces the state at the end of a cycle with an object that has no `current`, so a strict null check would always fail on a real run.
+- **`inflight` output:** a state with no `sub` prints `sub=-`.
+- **`substeps-replayed-not-rerun`:** a sub-step is "not finished before the kill" if it has a `SUBSTEP_START` after the resume and no `SUBSTEP_DONE` before it. Each of those must get exactly one `SUBSTEP_DONE` after the resume.
+- **`wait-substep` argument handling:** it prints the usage lines and exits 2 if `timeoutSec` isn't a non-negative number.
+- **Unknown commands:** they print the usage lines and exit 2.
+- **`verify` with missing files:** a missing or unreadable log or state file makes the matching checks FAIL, with no path in the output.
+tirion: completed in 2m 12s, 11 tool calls, 6 files, claude-sonnet-5-5, 389,981 input and 20,997 output tokens, $0.43, session sess_ffb37442c73786dd

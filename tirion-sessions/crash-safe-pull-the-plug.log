@@ -1,0 +1,67 @@
+tirion: session sess_9675d8c598e97e53
+tool: read_slice
+tool: grep, SUBSTEP_PAUSE_MS|NIGHT_SHIFT_[A-Z_]+|SUBSTEP_REPLAYED|--repos|--once|interval-min
+tool: read_slice, crew/orchestrator.js
+tool: grep, checkpoints|report-|scratch|compileall|package\.json|\.git
+tool: grep, pause|PAUSE
+tool: write_file, ~/Ventures/projects/night-shift/repo/scripts/pull-the-plug.sh
+tool: apply_patch, ~/Ventures/projects/night-shift/repo/scripts/pull-the-plug.sh
+tool: grep, exit 0
+tool: shell, sed -n '383,386p' scripts/pull-the-plug.sh | od -c | head
+tool: apply_patch, ~/Ventures/projects/night-shift/repo/scripts/pull-the-plug.sh
+tool: shell, chmod +x scripts/pull-the-plug.sh && bash -n scripts/pull-the-plug.sh && echo SYNTAX_OK
+tool: shell, scripts/pull-the-plug.sh --runs 1; echo "exit=$?"
+permission: shell, allowed once without asking
+tool: shell, scripts/pull-the-plug.sh --keep 2>&1 | tail -3; d=$(ls -dt "${TMPDIR:-/tmp}"/night-shift-plug.* | head -1); echo; cat "$d/fake-ollama.log"; grep -o '"event":"[A-Z_]*"[^}]*"step":"reviewer"[^}]*' "$d/runs/plug/orchestrator.jsonl" | head -12; cat "$d/checkpoints/report-bravo.md" | head -30; rm -rf -- "$d"
+`scripts/pull-the-plug.sh` is written and executable, and `bash -n` passes. But its real run ends in `FAIL`, because one `plug_check.js` check fails. By your rule I'm reporting that failure and stopping. I haven't edited `crew/`, `scripts/plug_check.js` or `scripts/fake_ollama.js`.
+
+**Exact output of `scripts/pull-the-plug.sh --runs 1`** (exit code 1):
+```
+[18:38:00] STEP Night Shift crash-safety demo: kill -9 the crew mid-upgrade, then resume
+[18:38:00] STEP build sandbox
+[18:38:00] PASS sandbox ready: crew + 3 fixture repos (alpha, bravo, charlie) at <sandbox>
+[18:38:00] INFO model: deterministic stand-in server (hermetic)
+[18:38:00] STEP start crew
+[18:38:01] PASS crew running (pid 53910), repos alpha,bravo,charlie, target: bravo / fixer / write-files
+[18:38:01] STEP wait for the upgrade agent
+[18:38:17] PASS upgrade agent has written the fix for bravo and not yet verified it
+[18:38:17] INFO checkpoint in flight: repo=bravo step=fixer sub=write-files journal=baseline-tests,prepare,write-files
+[18:38:17] STEP kill -9
+[18:38:17] PASS killed pid 53910 with SIGKILL (exit status 137)
+[18:38:17] STEP restart
+[18:38:17] INFO restarted crew (pid 54013), same command, no pause
+[18:38:19] PASS restarted crew finished (exit status 0)
+[18:38:19] STEP verify
+[18:38:19] PASS resume-point: current=fixer/write-files nextNodeIds=night_shift_fixer
+[18:38:19] PASS resumed-at-same-step: first STEP_START after resume: bravo/fixer
+[18:38:19] PASS no-completed-step-redone: completed=triage,planner redone=none restartedFinishedRepos=none
+[18:38:19] PASS substeps-replayed-not-rerun: replayed=baseline-tests,prepare,write-files missingReplay=none rerun=none finishedAfter=after-tests notDoneOnce=none
+[18:38:19] PASS each-repo-started-once: 3 repos, one start each, one resume for bravo
+[18:38:19] FAIL model-calls-once: alpha reviewer served=0; bravo reviewer served=0; charlie reviewer served=0
+[18:38:19] PASS completed: all repos succeeded, cycle done, state clean
+[18:38:19] PASS bravo README fixed exactly once (src/tool.py x1, src/old_tool.py x0)
+[18:38:19] PASS bravo git history: baseline + exactly one Night Shift commit
+[18:38:19] PASS morning report for alpha exists (<sandbox>/checkpoints/report-alpha.md)
+[18:38:19] PASS morning report for bravo exists (<sandbox>/checkpoints/report-bravo.md)
+[18:38:19] PASS morning report for charlie exists (<sandbox>/checkpoints/report-charlie.md)
+[18:38:19] FAIL RESULT: 1/1 runs FAIL (0 passed)
+```
+
+**Cause of the one FAIL:** The crew behaved correctly: the reviewer ran once per repo. The check counts reviewer requests per repo in the fake-ollama log, and that log can't attribute them. `fake_ollama.js` finds the repo by matching `scratch/<name>` in the prompt, and the reviewer prompt doesn't contain that string. I confirmed this in a `--keep` run, whose fake-ollama log reads:
+```
+{"kind":"planner","repo":"alpha"}
+{"kind":"reviewer","repo":null}
+{"kind":"planner","repo":"bravo"}
+{"kind":"reviewer","repo":null}
+{"kind":"planner","repo":"charlie"}
+{"kind":"reviewer","repo":null}
+```
+The planner calls are attributed to alpha, bravo and charlie. The three reviewer calls have `repo: null`, so `plug_check.js` counts 0 reviewer calls for every repo. The likely fix is to make `repoFromPrompt` in `fake_ollama.js` also recognise whatever repo identifier the reviewer prompt does contain. Alternatively, `crew/reviewer.js` could put `scratch/<repo>` in its prompt. Both are outside the files I was allowed to touch.
+
+**Assumptions:**
+- Each PASS/FAIL line, the `run N of N` marker and the scrubbed `plug_check.js excerpt` are appended to `--log-out`.
+- `--keep` prints `sandbox kept: <tmp>/night-shift-plug.XXXXXX`. This shows only the basename so no absolute path appears.
+- Paths in the output are replaced with `<sandbox>`.
+
+I removed the `--keep` sandbox after inspecting it.
+tirion: completed in 2m 22s, 13 tool calls, 6 files, claude-sonnet-5-5, 449,798 input and 15,617 output tokens, $0.46, session sess_9675d8c598e97e53

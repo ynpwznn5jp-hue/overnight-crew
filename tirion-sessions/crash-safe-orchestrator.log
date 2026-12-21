@@ -1,0 +1,39 @@
+tirion: session sess_aa7774b3496b6ffa
+tool: read_slice
+tool: grep, async function planFindings|async function reviewChanges|ollamaUrl|opts\.url|options\.url|\burl\b
+tool: glob, test/*.js
+tool: read_slice, test/fixer-journal.test.js
+tool: grep, orchestrator
+tool: apply_patch, crew/orchestrator.js
+tool: read_slice, crew/orchestrator.js
+tool: apply_patch, crew/orchestrator.js
+tool: write_file, test/orchestrator-resume.test.js
+tool: shell, node --check crew/orchestrator.js && node --test test/orchestrator-resume.test.js 2>&1 | grep -v '^{"ts"' | tail -60
+tool: apply_patch, test/orchestrator-resume.test.js
+tool: shell, node --check crew/orchestrator.js; npm test 2>&1 | grep -v '^{"ts"' | tail -25; git status --short
+The orchestrator now uses the sub-step journal, so a crash inside the fixer replays its finished sub-steps instead of redoing them. `node --check crew/orchestrator.js` passed with no output. `npm test` passed: `ℹ tests 49`, `ℹ pass 49`, `ℹ fail 0`.
+
+**Changes in `crew/orchestrator.js`** (`crew/planner.js` untouched, `crew/fixer.js` not edited by me):
+- `buildSteps(core, onStepStart, makeJournal, stageOverrides)` passes each stage `(c, journal)` and applies the overrides.
+- **Planner:** `llm-plan` is journaled, and `llm()` and `PLAN_READY` stay outside it.
+- **Fixer:** gets the journal as the fifth argument of `applySafeFixes`.
+- **Reviewer:** `llm-verdict` and `scratch-commit` are journaled. I pulled the stage/commit block into a `commitReviewed` helper that returns `{ commit, diffStat }`, and the log lines stay inside it.
+- `NIGHT_SHIFT_OLLAMA_URL` is passed as `url` to the planner and as `options.ollamaUrl` to the reviewer, and only when it is set.
+- `NIGHT_SHIFT_SUBSTEP_PAUSE_MS` goes through a new `parsePauseMs`, which `main` calls at startup. It throws an `Error` for anything that isn't a non-negative integer, and I exported it for the tests.
+- `runRepo(core, name, state, options)` builds the journals as specified, including setting `state.current` with `sub` on `SUBSTEP_START`. `options.stages` is forwarded as the overrides. I also added an optional `options.pauseMs`, which wasn't in your spec, so tests can set the pause directly.
+- `resumePlan(state, repoName)` is used by `runCycle` and by the stale-checkpoint check in `runRepo`. `REPO_RESUME` still logs `nextNodeIds` and `current`.
+- `dropJournal` runs where `checkpoint` and `current` are cleared, and the next cycle's state object is still built fresh without a journal.
+- `module.exports` now also has `resumePlan`, `runRepo`, `buildSteps`, `runCycle` and `parsePauseMs`.
+
+**Tests:** `test/orchestrator-resume.test.js` covers `resumePlan`, the state round-trip, `parsePauseMs`, a `runCycle` test, and the crash/resume case. The crash/resume test uses the real Omega runner and `runRepo` with fake stages.
+- **Setup:** the file sets `NIGHT_SHIFT_RUN_DIR` to a temp dir before requiring the orchestrator. Each test file runs in its own process, so `runRepo`'s state and log files stay hermetic.
+- **Counts:** triage and planner each ran once, the fixer's `write-files` ran once, `after-tests` ran once, and the reviewer and reporter each ran once. The fixer stage itself ran twice, as expected.
+- **State at kill time:** `current.step` was `fixer` and `current.sub` was `write-files`.
+- **Result:** the resumed run's status was `succeeded`.
+
+**Assumptions and caveats:**
+- I added a `runCycle` test: it drops the finished repo's journal, even when the repo fails, and keeps other repos' journals. It runs the real stages in a temp cwd with no `./scratch`.
+- The first run's pending fixer promise holds no timer, so it doesn't keep the process alive.
+- Omega prints `OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT` ("tool calls re-run on resume"). That is why the sub-step journal matters; it doesn't fail anything.
+- `crew/fixer.js` already showed as modified in `git status` before my edits, and I left it alone.
+tirion: completed in 1m 32s, 12 tool calls, 4 files, claude-sonnet-5-5, 317,613 input and 14,762 output tokens, $0.32, session sess_aa7774b3496b6ffa

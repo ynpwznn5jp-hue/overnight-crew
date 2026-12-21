@@ -1,0 +1,157 @@
+[18:42:40] INFO run 1 of 3
+[18:42:40] PASS sandbox ready: crew + 3 fixture repos (alpha, bravo, charlie) at <sandbox>
+[18:42:42] PASS crew running (pid 57043), repos alpha,bravo,charlie, target: bravo / fixer / write-files
+[18:42:57] PASS upgrade agent has written the fix for bravo and not yet verified it
+[18:42:57] PASS killed pid 57043 with SIGKILL (exit status 137)
+[18:42:59] PASS restarted crew finished (exit status 0)
+[18:42:59] PASS resume-point: current=fixer/write-files nextNodeIds=night_shift_fixer
+[18:42:59] PASS resumed-at-same-step: first STEP_START after resume: bravo/fixer
+[18:42:59] PASS no-completed-step-redone: completed=triage,planner redone=none restartedFinishedRepos=none
+[18:42:59] PASS substeps-replayed-not-rerun: replayed=baseline-tests,prepare,write-files missingReplay=none rerun=none finishedAfter=after-tests notDoneOnce=none
+[18:42:59] PASS each-repo-started-once: 3 repos, one start each, one resume for bravo
+[18:42:59] PASS model-calls-once: one model call per repo (journal and fake-ollama log)
+[18:42:59] PASS completed: all repos succeeded, cycle done, state clean
+[18:42:59] PASS bravo README fixed exactly once (src/tool.py x1, src/old_tool.py x0)
+[18:42:59] PASS bravo git history: baseline + exactly one Night Shift commit
+[18:42:59] PASS morning report for alpha exists (<sandbox>/checkpoints/report-alpha.md)
+[18:42:59] PASS morning report for bravo exists (<sandbox>/checkpoints/report-bravo.md)
+[18:42:59] PASS morning report for charlie exists (<sandbox>/checkpoints/report-charlie.md)
+[18:42:59] INFO excerpt 2026-12-21T00:42:52.881Z STEP_START repo=bravo step=triage
+[18:42:59] INFO excerpt 2026-12-21T00:42:52.888Z STEP_DONE repo=bravo step=triage
+[18:42:59] INFO excerpt 2026-12-21T00:42:52.906Z STEP_START repo=bravo step=planner
+[18:42:59] INFO excerpt 2026-12-21T00:42:52.906Z SUBSTEP_START repo=bravo step=planner sub=llm-plan
+[18:42:59] INFO excerpt 2026-12-21T00:42:52.925Z SUBSTEP_DONE repo=bravo step=planner sub=llm-plan
+[18:42:59] INFO excerpt 2026-12-21T00:42:54.429Z LLM_CALL repo=bravo
+[18:42:59] INFO excerpt 2026-12-21T00:42:54.430Z PLAN_READY repo=bravo
+[18:42:59] INFO excerpt 2026-12-21T00:42:54.430Z STEP_DONE repo=bravo step=planner
+[18:42:59] INFO excerpt 2026-12-21T00:42:54.451Z STEP_START repo=bravo step=fixer
+[18:42:59] INFO excerpt 2026-12-21T00:42:54.452Z SUBSTEP_START repo=bravo step=fixer sub=baseline-tests
+[18:42:59] INFO excerpt 2026-12-21T00:42:54.543Z SUBSTEP_DONE repo=bravo step=fixer sub=baseline-tests
+[18:42:59] INFO excerpt 2026-12-21T00:42:56.045Z SUBSTEP_START repo=bravo step=fixer sub=prepare
+[18:42:59] INFO excerpt 2026-12-21T00:42:56.063Z SUBSTEP_DONE repo=bravo step=fixer sub=prepare
+[18:42:59] INFO excerpt 2026-12-21T00:42:57.566Z SUBSTEP_START repo=bravo step=fixer sub=write-files
+[18:42:59] INFO excerpt 2026-12-21T00:42:57.584Z SUBSTEP_DONE repo=bravo step=fixer sub=write-files
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.417Z REPO_RESUME repo=bravo
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.434Z STEP_START repo=bravo step=fixer
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.434Z SUBSTEP_REPLAYED repo=bravo step=fixer sub=baseline-tests
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.434Z SUBSTEP_REPLAYED repo=bravo step=fixer sub=prepare
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.434Z SUBSTEP_REPLAYED repo=bravo step=fixer sub=write-files
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.434Z SUBSTEP_START repo=bravo step=fixer sub=after-tests
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.479Z SUBSTEP_DONE repo=bravo step=fixer sub=after-tests
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.479Z STEP_DONE repo=bravo step=fixer
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.491Z STEP_START repo=bravo step=reviewer
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.505Z SUBSTEP_START repo=bravo step=reviewer sub=llm-verdict
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.523Z SUBSTEP_DONE repo=bravo step=reviewer sub=llm-verdict
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.524Z LLM_CALL repo=bravo
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.524Z SUBSTEP_START repo=bravo step=reviewer sub=scratch-commit
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.589Z SCRATCH_COMMIT repo=bravo
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.594Z SUBSTEP_DONE repo=bravo step=reviewer sub=scratch-commit
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.595Z STEP_DONE repo=bravo step=reviewer
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.604Z STEP_START repo=bravo step=reporter
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.605Z STEP_DONE repo=bravo step=reporter
+[18:42:59] INFO excerpt 2026-12-21T00:42:58.622Z REPO_DONE repo=bravo
+[18:43:00] INFO run 2 of 3
+[18:43:00] PASS sandbox ready: crew + 3 fixture repos (alpha, bravo, charlie) at <sandbox>
+[18:43:01] PASS crew running (pid 57340), repos alpha,bravo,charlie, target: bravo / fixer / write-files
+[18:43:17] PASS upgrade agent has written the fix for bravo and not yet verified it
+[18:43:17] PASS killed pid 57340 with SIGKILL (exit status 137)
+[18:43:19] PASS restarted crew finished (exit status 0)
+[18:43:19] PASS resume-point: current=fixer/write-files nextNodeIds=night_shift_fixer
+[18:43:19] PASS resumed-at-same-step: first STEP_START after resume: bravo/fixer
+[18:43:19] PASS no-completed-step-redone: completed=triage,planner redone=none restartedFinishedRepos=none
+[18:43:19] PASS substeps-replayed-not-rerun: replayed=baseline-tests,prepare,write-files missingReplay=none rerun=none finishedAfter=after-tests notDoneOnce=none
+[18:43:19] PASS each-repo-started-once: 3 repos, one start each, one resume for bravo
+[18:43:19] PASS model-calls-once: one model call per repo (journal and fake-ollama log)
+[18:43:19] PASS completed: all repos succeeded, cycle done, state clean
+[18:43:19] PASS bravo README fixed exactly once (src/tool.py x1, src/old_tool.py x0)
+[18:43:19] PASS bravo git history: baseline + exactly one Night Shift commit
+[18:43:19] PASS morning report for alpha exists (<sandbox>/checkpoints/report-alpha.md)
+[18:43:19] PASS morning report for bravo exists (<sandbox>/checkpoints/report-bravo.md)
+[18:43:19] PASS morning report for charlie exists (<sandbox>/checkpoints/report-charlie.md)
+[18:43:19] INFO excerpt 2026-12-21T00:43:12.460Z STEP_START repo=bravo step=triage
+[18:43:19] INFO excerpt 2026-12-21T00:43:12.462Z STEP_DONE repo=bravo step=triage
+[18:43:19] INFO excerpt 2026-12-21T00:43:12.474Z STEP_START repo=bravo step=planner
+[18:43:19] INFO excerpt 2026-12-21T00:43:12.474Z SUBSTEP_START repo=bravo step=planner sub=llm-plan
+[18:43:19] INFO excerpt 2026-12-21T00:43:12.487Z SUBSTEP_DONE repo=bravo step=planner sub=llm-plan
+[18:43:19] INFO excerpt 2026-12-21T00:43:13.989Z LLM_CALL repo=bravo
+[18:43:19] INFO excerpt 2026-12-21T00:43:13.991Z PLAN_READY repo=bravo
+[18:43:19] INFO excerpt 2026-12-21T00:43:13.991Z STEP_DONE repo=bravo step=planner
+[18:43:19] INFO excerpt 2026-12-21T00:43:14.011Z STEP_START repo=bravo step=fixer
+[18:43:19] INFO excerpt 2026-12-21T00:43:14.012Z SUBSTEP_START repo=bravo step=fixer sub=baseline-tests
+[18:43:19] INFO excerpt 2026-12-21T00:43:14.092Z SUBSTEP_DONE repo=bravo step=fixer sub=baseline-tests
+[18:43:19] INFO excerpt 2026-12-21T00:43:15.594Z SUBSTEP_START repo=bravo step=fixer sub=prepare
+[18:43:19] INFO excerpt 2026-12-21T00:43:15.612Z SUBSTEP_DONE repo=bravo step=fixer sub=prepare
+[18:43:19] INFO excerpt 2026-12-21T00:43:17.114Z SUBSTEP_START repo=bravo step=fixer sub=write-files
+[18:43:19] INFO excerpt 2026-12-21T00:43:17.138Z SUBSTEP_DONE repo=bravo step=fixer sub=write-files
+[18:43:19] INFO excerpt 2026-12-21T00:43:17.956Z REPO_RESUME repo=bravo
+[18:43:19] INFO excerpt 2026-12-21T00:43:17.973Z STEP_START repo=bravo step=fixer
+[18:43:19] INFO excerpt 2026-12-21T00:43:17.973Z SUBSTEP_REPLAYED repo=bravo step=fixer sub=baseline-tests
+[18:43:19] INFO excerpt 2026-12-21T00:43:17.973Z SUBSTEP_REPLAYED repo=bravo step=fixer sub=prepare
+[18:43:19] INFO excerpt 2026-12-21T00:43:17.973Z SUBSTEP_REPLAYED repo=bravo step=fixer sub=write-files
+[18:43:19] INFO excerpt 2026-12-21T00:43:17.974Z SUBSTEP_START repo=bravo step=fixer sub=after-tests
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.019Z SUBSTEP_DONE repo=bravo step=fixer sub=after-tests
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.019Z STEP_DONE repo=bravo step=fixer
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.031Z STEP_START repo=bravo step=reviewer
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.046Z SUBSTEP_START repo=bravo step=reviewer sub=llm-verdict
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.065Z SUBSTEP_DONE repo=bravo step=reviewer sub=llm-verdict
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.065Z LLM_CALL repo=bravo
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.065Z SUBSTEP_START repo=bravo step=reviewer sub=scratch-commit
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.129Z SCRATCH_COMMIT repo=bravo
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.135Z SUBSTEP_DONE repo=bravo step=reviewer sub=scratch-commit
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.135Z STEP_DONE repo=bravo step=reviewer
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.145Z STEP_START repo=bravo step=reporter
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.146Z STEP_DONE repo=bravo step=reporter
+[18:43:19] INFO excerpt 2026-12-21T00:43:18.163Z REPO_DONE repo=bravo
+[18:43:19] INFO run 3 of 3
+[18:43:19] PASS sandbox ready: crew + 3 fixture repos (alpha, bravo, charlie) at <sandbox>
+[18:43:21] PASS crew running (pid 57647), repos alpha,bravo,charlie, target: bravo / fixer / write-files
+[18:43:36] PASS upgrade agent has written the fix for bravo and not yet verified it
+[18:43:36] PASS killed pid 57647 with SIGKILL (exit status 137)
+[18:43:38] PASS restarted crew finished (exit status 0)
+[18:43:38] PASS resume-point: current=fixer/write-files nextNodeIds=night_shift_fixer
+[18:43:38] PASS resumed-at-same-step: first STEP_START after resume: bravo/fixer
+[18:43:38] PASS no-completed-step-redone: completed=triage,planner redone=none restartedFinishedRepos=none
+[18:43:38] PASS substeps-replayed-not-rerun: replayed=baseline-tests,prepare,write-files missingReplay=none rerun=none finishedAfter=after-tests notDoneOnce=none
+[18:43:38] PASS each-repo-started-once: 3 repos, one start each, one resume for bravo
+[18:43:38] PASS model-calls-once: one model call per repo (journal and fake-ollama log)
+[18:43:38] PASS completed: all repos succeeded, cycle done, state clean
+[18:43:38] PASS bravo README fixed exactly once (src/tool.py x1, src/old_tool.py x0)
+[18:43:38] PASS bravo git history: baseline + exactly one Night Shift commit
+[18:43:38] PASS morning report for alpha exists (<sandbox>/checkpoints/report-alpha.md)
+[18:43:38] PASS morning report for bravo exists (<sandbox>/checkpoints/report-bravo.md)
+[18:43:38] PASS morning report for charlie exists (<sandbox>/checkpoints/report-charlie.md)
+[18:43:38] INFO excerpt 2026-12-21T00:43:31.919Z STEP_START repo=bravo step=triage
+[18:43:38] INFO excerpt 2026-12-21T00:43:31.922Z STEP_DONE repo=bravo step=triage
+[18:43:38] INFO excerpt 2026-12-21T00:43:31.933Z STEP_START repo=bravo step=planner
+[18:43:38] INFO excerpt 2026-12-21T00:43:31.933Z SUBSTEP_START repo=bravo step=planner sub=llm-plan
+[18:43:38] INFO excerpt 2026-12-21T00:43:31.946Z SUBSTEP_DONE repo=bravo step=planner sub=llm-plan
+[18:43:38] INFO excerpt 2026-12-21T00:43:33.449Z LLM_CALL repo=bravo
+[18:43:38] INFO excerpt 2026-12-21T00:43:33.450Z PLAN_READY repo=bravo
+[18:43:38] INFO excerpt 2026-12-21T00:43:33.451Z STEP_DONE repo=bravo step=planner
+[18:43:38] INFO excerpt 2026-12-21T00:43:33.478Z STEP_START repo=bravo step=fixer
+[18:43:38] INFO excerpt 2026-12-21T00:43:33.479Z SUBSTEP_START repo=bravo step=fixer sub=baseline-tests
+[18:43:38] INFO excerpt 2026-12-21T00:43:33.559Z SUBSTEP_DONE repo=bravo step=fixer sub=baseline-tests
+[18:43:38] INFO excerpt 2026-12-21T00:43:35.062Z SUBSTEP_START repo=bravo step=fixer sub=prepare
+[18:43:38] INFO excerpt 2026-12-21T00:43:35.083Z SUBSTEP_DONE repo=bravo step=fixer sub=prepare
+[18:43:38] INFO excerpt 2026-12-21T00:43:36.586Z SUBSTEP_START repo=bravo step=fixer sub=write-files
+[18:43:38] INFO excerpt 2026-12-21T00:43:36.611Z SUBSTEP_DONE repo=bravo step=fixer sub=write-files
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.475Z REPO_RESUME repo=bravo
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.493Z STEP_START repo=bravo step=fixer
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.494Z SUBSTEP_REPLAYED repo=bravo step=fixer sub=baseline-tests
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.494Z SUBSTEP_REPLAYED repo=bravo step=fixer sub=prepare
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.494Z SUBSTEP_REPLAYED repo=bravo step=fixer sub=write-files
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.494Z SUBSTEP_START repo=bravo step=fixer sub=after-tests
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.535Z SUBSTEP_DONE repo=bravo step=fixer sub=after-tests
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.535Z STEP_DONE repo=bravo step=fixer
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.546Z STEP_START repo=bravo step=reviewer
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.561Z SUBSTEP_START repo=bravo step=reviewer sub=llm-verdict
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.579Z SUBSTEP_DONE repo=bravo step=reviewer sub=llm-verdict
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.579Z LLM_CALL repo=bravo
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.580Z SUBSTEP_START repo=bravo step=reviewer sub=scratch-commit
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.647Z SCRATCH_COMMIT repo=bravo
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.652Z SUBSTEP_DONE repo=bravo step=reviewer sub=scratch-commit
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.652Z STEP_DONE repo=bravo step=reviewer
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.662Z STEP_START repo=bravo step=reporter
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.663Z STEP_DONE repo=bravo step=reporter
+[18:43:38] INFO excerpt 2026-12-21T00:43:37.680Z REPO_DONE repo=bravo
+[18:43:39] PASS RESULT: 3/3 runs PASS

@@ -10,6 +10,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { createJournal, noopJournal, journalKey, entriesFor, dropJournal } = require('./journal');
 
 const ROOT = path.resolve(__dirname, '..');
 function runPaths(root, runDir) {
@@ -75,7 +76,23 @@ function workflowFailureDetails(out) {
   };
 }
 
-function buildSteps(core, onStepStart = () => {}) {
+/** Optional pause (ms) after every journaled sub-step; widens the crash window for kill tests and filming. */
+function parsePauseMs(env = process.env) {
+  const raw = env.NIGHT_SHIFT_SUBSTEP_PAUSE_MS;
+  if (raw === undefined || raw === '') return 0;
+  const value = Number(raw);
+  if (!/^\d+$/.test(String(raw).trim()) || !Number.isSafeInteger(value)) {
+    throw new Error(`NIGHT_SHIFT_SUBSTEP_PAUSE_MS must be a non-negative integer (got "${String(raw).slice(0, 40)}")`);
+  }
+  return value;
+}
+
+/** Optional loopback Ollama URL; undefined lets the planner/reviewer defaults apply. */
+function ollamaUrlFromEnv(env = process.env) {
+  return env.NIGHT_SHIFT_OLLAMA_URL || undefined;
+}
+
+function buildSteps(core, onStepStart = () => {}, makeJournal = () => noopJournal, stageOverrides = {}) {
   const triage = require('./triage');
   const { planFindings } = require('./planner');
   const { applySafeFixes } = require('./fixer');
@@ -85,47 +102,50 @@ function buildSteps(core, onStepStart = () => {}) {
   const runTests = async (repo) => fs.existsSync(path.join(repo, 'package.json'))
     ? triage.runCommand('npm', ['test'], { cwd: repo, timeoutMs: 120000 })
     : triage.runCommand('python3', ['-m', 'compileall', '-q', '.'], { cwd: repo, timeoutMs: 120000 });
-  const stages = {
+  const ollamaUrl = ollamaUrlFromEnv();
+  const git = (c, args) => triage.runCommand('git', args, { cwd: c.path, timeoutMs: 30000 });
+  /** Stage and commit the reviewed files; returns the commit id and diff stat (both null when nothing changed). */
+  const commitReviewed = async (c, changedFiles) => {
+    const staged = await git(c, ['add', '--', ...changedFiles]);
+    if (staged.exitCode !== 0) throw new Error(`could not stage reviewed scratch changes: ${staged.stderr || staged.output}`);
+    const stagedDiff = await git(c, ['diff', '--cached', '--quiet', '--', ...changedFiles]);
+    if (stagedDiff.exitCode === 1) {
+      const commit = await git(c, ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', 'commit', '-m', `Night Shift safe fix: ${c.repo}`]);
+      if (commit.exitCode !== 0) throw new Error(`could not commit reviewed scratch changes: ${commit.stderr || commit.stdout || commit.spawnError || `exit ${commit.exitCode}`}`);
+      const stat = await git(c, ['show', '--stat', '--format=', 'HEAD']);
+      const result = { commit: /\b[0-9a-f]{7,40}\b/i.exec(commit.stdout)?.[0] || null, diffStat: stat.exitCode === 0 ? stat.stdout.trim() : null };
+      log('SCRATCH_COMMIT', { repo: c.repo, ...result });
+      return result;
+    }
+    if (stagedDiff.exitCode !== 0) throw new Error(`could not inspect staged scratch changes: ${stagedDiff.stderr || stagedDiff.output || `exit ${stagedDiff.exitCode}`}`);
+    log('SCRATCH_COMMIT_SKIPPED', { repo: c.repo, reason: 'reviewed files have no staged content changes' });
+    return { commit: null, diffStat: null };
+  };
+  const defaultStages = {
     triage: (c) => triage.runTriage(c.path),
-    planner: async (c) => {
-      const r = await planFindings(c.triage);
+    planner: async (c, journal) => {
+      const planOpts = ollamaUrl ? { url: ollamaUrl } : {};
+      const r = await journal.step('llm-plan', () => planFindings(c.triage, planOpts));
       llm(c, r);
       log('PLAN_READY', { repo: c.repo, steps: r.plan.steps.length, safeSteps: r.plan.steps.filter((s) => s && s.classification === 'safe').length, types: [...new Set(r.plan.steps.map((s) => s && s.type).filter(Boolean))] });
       return r.plan;
     },
-    fixer: (c) => applySafeFixes(c.path, c.planner, runTests, (repo) => triage.runCommand(
+    fixer: (c, journal) => applySafeFixes(c.path, c.planner, runTests, (repo) => triage.runCommand(
       'npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: repo, timeoutMs: 180000 },
-    )),
-    reviewer: async (c) => {
+    ), journal),
+    reviewer: async (c, journal) => {
       if (!c.fixer.changes.length) return { decision: 'skip', reason: 'no changes to review' };
       const changedFiles = [...new Set(c.fixer.changes.map((x) => x.file).filter((f) => ['README.md', 'package.json', 'package-lock.json'].includes(f)))];
-      const diffRun = await triage.runCommand('git', ['diff', '--no-ext-diff', '--no-textconv', '--', ...changedFiles], { cwd: c.path, timeoutMs: 30000 });
+      const diffRun = await git(c, ['diff', '--no-ext-diff', '--no-textconv', '--', ...changedFiles]);
       if (diffRun.exitCode !== 0) throw new Error(`could not read scratch diff: ${diffRun.stderr || diffRun.output}`);
       const testOutput = c.fixer.after
         ? `Verification exit code: ${c.fixer.after.exitCode}; output: ${c.fixer.after.output || '(no output)'}`
         : `Baseline verification: ${c.fixer.before && c.fixer.before.passed ? 'passed' : 'failed'}; no after-check was run.`;
-      const r = await reviewChanges({ repoPath: c.path, diff: diffRun.stdout, testOutput, plan: c.planner, options: { onRevert: async () => {} } });
+      const options = { onRevert: async () => {}, ...(ollamaUrl ? { ollamaUrl } : {}) };
+      const r = await journal.step('llm-verdict', () => reviewChanges({ repoPath: c.path, diff: diffRun.stdout, testOutput, plan: c.planner, options }));
       llm(c, r);
-      if (r.decision === 'keep') {
-        const staged = await triage.runCommand('git', ['add', '--', ...changedFiles], { cwd: c.path, timeoutMs: 30000 });
-        if (staged.exitCode !== 0) throw new Error(`could not stage reviewed scratch changes: ${staged.stderr || staged.output}`);
-        const stagedDiff = await triage.runCommand('git', ['diff', '--cached', '--quiet', '--', ...changedFiles], { cwd: c.path, timeoutMs: 30000 });
-        if (stagedDiff.exitCode === 1) {
-          const commit = await triage.runCommand('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', 'commit', '-m', `Night Shift safe fix: ${c.repo}`], { cwd: c.path, timeoutMs: 30000 });
-          if (commit.exitCode !== 0) throw new Error(`could not commit reviewed scratch changes: ${commit.stderr || commit.stdout || commit.spawnError || `exit ${commit.exitCode}`}`);
-          r.commit = /\b[0-9a-f]{7,40}\b/i.exec(commit.stdout)?.[0] || null;
-          const stat = await triage.runCommand('git', ['show', '--stat', '--format=', 'HEAD'], { cwd: c.path, timeoutMs: 30000 });
-          r.diffStat = stat.exitCode === 0 ? stat.stdout.trim() : null;
-          log('SCRATCH_COMMIT', { repo: c.repo, commit: r.commit, diffStat: r.diffStat });
-        } else if (stagedDiff.exitCode !== 0) {
-          throw new Error(`could not inspect staged scratch changes: ${stagedDiff.stderr || stagedDiff.output || `exit ${stagedDiff.exitCode}`}`);
-        } else {
-          r.commit = null;
-          r.diffStat = null;
-          log('SCRATCH_COMMIT_SKIPPED', { repo: c.repo, reason: 'reviewed files have no staged content changes' });
-        }
-      }
-      return r;
+      if (r.decision !== 'keep') return r;
+      return { ...r, ...await journal.step('scratch-commit', () => commitReviewed(c, changedFiles)) };
     },
     reporter: (c) => {
       const fx = c.fixer, rv = c.reviewer, reverted = rv.decision === 'revert' || fx.rolledBack;
@@ -139,21 +159,53 @@ function buildSteps(core, onStepStart = () => {}) {
       }) };
     },
   };
+  const stages = { ...defaultStages, ...stageOverrides };
   const tools = Object.keys(stages).map((name) => core.defineTool({
     name: `night_shift_${name}`, description: `Night Shift ${name} step; scratch copies only`,
     inputSchema: { type: 'object', additionalProperties: true },
-    execute: async (input) => { const c = input && input.content && typeof input.content === 'object' ? { ...input.content } : { ...input }; log('STEP_INPUT', { repo: c.repo || null, step: name, keys: Object.keys(c) }); onStepStart(c.repo, name); log('STEP_START', { repo: c.repo, step: name }); c[name] = await stages[name](c); log('STEP_DONE', { repo: c.repo, step: name }); return JSON.parse(JSON.stringify(c)); },
+    execute: async (input) => { const c = input && input.content && typeof input.content === 'object' ? { ...input.content } : { ...input }; log('STEP_INPUT', { repo: c.repo || null, step: name, keys: Object.keys(c) }); onStepStart(c.repo, name); log('STEP_START', { repo: c.repo, step: name }); c[name] = await stages[name](c, makeJournal(c.repo, name)); log('STEP_DONE', { repo: c.repo, step: name }); return JSON.parse(JSON.stringify(c)); },
   }));
   const workflow = core.defineWorkflow({ id: 'night-shift-cycle', name: 'Night Shift cycle', steps: [core.inputStep ? core.inputStep('start') : null, ...tools.map((t) => core.toolStep(`${t.name}`, t))].filter(Boolean) });
   return { workflow, tools };
 }
 
-async function runRepo(core, name, state) {
+/** Pure resume decision: a checkpoint is resumable only for the repo it was taken for. */
+function resumePlan(state, repoName) {
+  const cp = state && state.checkpoint;
+  const resumable = !!(cp && cp.state && cp.state.input && cp.state.input.repo === repoName);
+  return {
+    resumable,
+    nextNodeIds: resumable ? cp.nextNodeIds ?? null : null,
+    current: resumable ? state.current || null : null,
+  };
+}
+
+/** Journal factory for one repo: entries live in state.journal and are saved with the state file. */
+function journalFactory(state, name, pauseMs) {
+  return (repo, stage) => createJournal({
+    entries: entriesFor(state, journalKey(state.cycle, repo, stage)),
+    onChange: () => saveState(state),
+    pauseMs,
+    onEvent: (event, data) => {
+      log(event, { repo: name, step: stage, ...data });
+      if (event !== 'SUBSTEP_START') return;
+      // Record the exact in-flight sub-step so a kill leaves it in the state file.
+      state.current = { cycle: state.cycle, repo: name, step: stage, sub: data.sub };
+      saveState(state);
+    },
+  });
+}
+
+async function runRepo(core, name, state, options = {}) {
+  const pauseMs = options.pauseMs ?? parsePauseMs();
   // Persist the in-flight repo/step before the step body runs, so a kill mid-step leaves it on record.
-  const { workflow, tools } = buildSteps(core, (repo, step) => { state.current = { cycle: state.cycle, repo, step }; saveState(state); });
-  // A checkpoint from another repo must never be resumed into this one.
-  const cp = state.checkpoint;
-  if (cp && !(cp.state && cp.state.input && cp.state.input.repo === name)) state.checkpoint = null;
+  const onStepStart = (repo, step) => { state.current = { cycle: state.cycle, repo, step }; saveState(state); };
+  const { workflow, tools } = buildSteps(core, onStepStart, journalFactory(state, name, pauseMs), options.stages);
+  // A checkpoint from another repo must never be resumed into this one; neither may its journal.
+  if (!resumePlan(state, name).resumable) {
+    state.checkpoint = null;
+    dropJournal(state, state.cycle, name);
+  }
   const registry = new core.ToolRegistry();
   for (const t of tools) registry.register(t);
   const runner = new core.AgentWorkflowRunner({
@@ -168,9 +220,8 @@ async function runRepo(core, name, state) {
 async function runCycle(core, repos, state) {
   for (; state.index < repos.length; state.index++) {
     const name = repos[state.index];
-    const cp = state.checkpoint;
-    const resumable = !!(cp && cp.state && cp.state.input && cp.state.input.repo === name);
-    log(resumable ? 'REPO_RESUME' : 'REPO_START', { cycle: state.cycle, repo: name, ...(resumable ? { nextNodeIds: cp.nextNodeIds, current: state.current || null } : {}) });
+    const { resumable, nextNodeIds, current } = resumePlan(state, name);
+    log(resumable ? 'REPO_RESUME' : 'REPO_START', { cycle: state.cycle, repo: name, ...(resumable ? { nextNodeIds, current } : {}) });
     try {
       const out = await runRepo(core, name, state);
       log('REPO_DONE', { cycle: state.cycle, repo: name, status: out.status });
@@ -180,12 +231,14 @@ async function runCycle(core, repos, state) {
     }
     state.checkpoint = null;
     state.current = null;
+    dropJournal(state, state.cycle, name);
     saveState(state);
   }
 }
 
 async function main(argv) {
   const opts = parseArgs(argv);
+  parsePauseMs();
   process.chdir(ROOT);
   const absent = opts.repos.filter((r) => !fs.existsSync(path.join(ROOT, 'scratch', r)));
   if (absent.length) throw new Error(`scratch copies not found under ./scratch: ${absent.join(', ')} (create with scripts/setup_scratch.sh)`);
@@ -202,7 +255,10 @@ async function main(argv) {
   }
 }
 
-module.exports = { main, parseArgs, loadOmega, saveState, loadState, runPaths, workflowFailureDetails };
+module.exports = {
+  main, parseArgs, loadOmega, saveState, loadState, runPaths, workflowFailureDetails,
+  resumePlan, runRepo, buildSteps, runCycle, parsePauseMs,
+};
 
 if (require.main === module) {
   main(process.argv.slice(2)).catch((err) => { process.stderr.write(`orchestrator: ${err.message}\n`); process.exitCode = 2; });

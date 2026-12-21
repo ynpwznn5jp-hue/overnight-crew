@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "status": "partial",
+  "issues": [
+    "main: tool result planner_decl_search_0 has no recorded call",
+    "main: tool result planner_decl_search_1 has no recorded call"
+  ],
+  "media_redacted": false
+}

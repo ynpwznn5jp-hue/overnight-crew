@@ -9,11 +9,13 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { noopJournal } = require('./journal');
 
 const MARKER = '.night-shift-scratch-copy';
 const SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies'];
 const EXACT = /^(\d+)\.(\d+)\.(\d+)$/;
 const README = /^README(\.md)?$/i;
+const LOCKFILE = 'package-lock.json';
 
 function guardRepo(repoPath) {
   if (typeof repoPath !== 'string' || !repoPath) throw new Error('repoPath must be a non-empty string');
@@ -87,60 +89,132 @@ function prepare(repo, step, cache) {
   throw new Error(`unsupported step type: ${step.type}`);
 }
 
-async function applySafeFixes(repoPath, plan, runTests, syncDependencies = null) {
+/** Map keyed by absolute path -> plain object keyed by repo-relative path. */
+function toRelativeRecord(repo, map, encode = (value) => value) {
+  return Object.fromEntries([...map].map(([file, value]) => [path.relative(repo, file), encode(value)]));
+}
+
+/** Inverse of toRelativeRecord. */
+function fromRelativeRecord(repo, record, decode = (value) => value) {
+  return new Map(Object.entries(record).map(([rel, value]) => [path.join(repo, rel), decode(value)]));
+}
+
+const encodeBytes = (buf) => buf.toString('base64');
+const decodeBytes = (text) => Buffer.from(text, 'base64');
+
+/** Pure planning loop: reads files, writes nothing. */
+function planChanges(repo, steps) {
+  const changes = [];
+  const skipped = [];
+  const originals = new Map(); // file -> Buffer
+  const pending = new Map(); // file -> latest content
+  steps.forEach((step, i) => {
+    if (!step || step.classification !== 'safe') return skipped.push({ index: i, reason: 'not classified safe' });
+    try {
+      const { file, content } = prepare(repo, step, pending);
+      if (!originals.has(file)) originals.set(file, readText(file));
+      pending.set(file, content);
+      changes.push({ index: i, type: step.type, file: path.relative(repo, file), detail: step.name || `${step.from} -> ${step.to}` });
+    } catch (err) {
+      skipped.push({ index: i, reason: err.message });
+    }
+  });
+  return { changes, skipped, pending, originals };
+}
+
+/** Snapshot the lockfile in `prepare`, so a crash during lock-sync can still roll it back. */
+function captureLockOriginal(repo, plan) {
+  const lockFile = path.join(repo, LOCKFILE);
+  if (plan.changes.some((change) => change.type === 'dependency') && fs.existsSync(lockFile) && !plan.originals.has(lockFile)) {
+    plan.originals.set(lockFile, readText(lockFile));
+  }
+}
+
+/** Write and fsync, so a recorded `write-files` sub-step survives power loss as well as kill -9. */
+function writeDurable(file, content) {
+  const fd = fs.openSync(file, 'w');
+  try { fs.writeSync(fd, content); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+}
+
+/** Journaled planning; returns absolute-path maps whether fresh or replayed. */
+async function journaledPlan(repo, steps, journal) {
+  const record = await journal.step('prepare', async () => {
+    const plan = planChanges(repo, steps);
+    captureLockOriginal(repo, plan);
+    return {
+      changes: plan.changes,
+      skipped: plan.skipped,
+      pending: toRelativeRecord(repo, plan.pending),
+      originals: toRelativeRecord(repo, plan.originals, encodeBytes),
+    };
+  });
+  return {
+    changes: record.changes,
+    skipped: record.skipped,
+    pending: fromRelativeRecord(repo, record.pending),
+    originals: fromRelativeRecord(repo, record.originals, decodeBytes),
+  };
+}
+
+function restoreOriginals(out, originals) {
+  for (const [file, buf] of originals) {
+    try { fs.writeFileSync(file, buf); } catch (err) { out.errors.push(`restore failed ${file}: ${err.message}`); }
+  }
+  out.rolledBack = true;
+  out.changes = [];
+}
+
+/** Journaled lockfile sync; returns false (after rolling back) when it failed. */
+async function syncLockfile(repo, out, originals, syncDependencies, journal) {
+  const lockFile = path.join(repo, LOCKFILE);
+  if (!out.changes.some((change) => change.type === 'dependency') || !fs.existsSync(lockFile)) return true;
+  const recorded = await journal.step('lock-sync', async () => {
+    return syncDependencies ? normalize(await syncDependencies(repo)) : { passed: false, output: 'dependency lock sync callback missing' };
+  });
+  const sync = recorded;
+  if (!sync.passed) {
+    out.errors.push(`package-lock sync failed: ${sync.output || sync.exitCode || 'unknown error'}`);
+    restoreOriginals(out, originals);
+    return false;
+  }
+  out.changes.push({ type: 'dependency-lock', file: LOCKFILE, detail: 'lockfile synchronized' });
+  return true;
+}
+
+/** Write, lock-sync and verify; throws are handled by the caller. */
+async function applyPlan(repo, out, plan, runTests, syncDependencies, journal) {
+  const { pending, originals } = plan;
+  await journal.step('write-files', async () => {
+    for (const [file, content] of pending) writeDurable(file, content);
+    return { written: pending.size };
+  });
+  if (!(await syncLockfile(repo, out, originals, syncDependencies, journal))) return;
+  if (pending.size) {
+    out.after = await journal.step('after-tests', async () => normalize(await runTests(repo)));
+    if (!out.after.passed) { out.errors.push('tests failed after changes; rolled back'); restoreOriginals(out, originals); }
+  }
+}
+
+async function applySafeFixes(repoPath, plan, runTests, syncDependencies = null, journal = noopJournal) {
   if (typeof runTests !== 'function') throw new TypeError('runTests must be a function');
   const repo = guardRepo(repoPath);
   const steps = Array.isArray(plan) ? plan : plan && Array.isArray(plan.steps) ? plan.steps : null;
   if (!steps) throw new TypeError('plan must be an array or have a steps array');
   const out = { repoPath: repo, before: null, after: null, changes: [], skipped: [], rolledBack: false, errors: [] };
 
-  out.before = normalize(await runTests(repo));
+  out.before = await journal.step('baseline-tests', async () => normalize(await runTests(repo)));
   if (!out.before.passed) {
     out.errors.push('baseline tests failed; no changes applied');
     return out;
   }
-  const originals = new Map(); // file -> Buffer
-  const pending = new Map(); // file -> latest content
-  steps.forEach((step, i) => {
-    if (!step || step.classification !== 'safe') return out.skipped.push({ index: i, reason: 'not classified safe' });
-    try {
-      const { file, content } = prepare(repo, step, pending);
-      if (!originals.has(file)) originals.set(file, readText(file));
-      pending.set(file, content);
-      out.changes.push({ index: i, type: step.type, file: path.relative(repo, file), detail: step.name || `${step.from} -> ${step.to}` });
-    } catch (err) {
-      out.skipped.push({ index: i, reason: err.message });
-    }
-  });
-
-  const restore = () => {
-    for (const [file, buf] of originals) {
-      try { fs.writeFileSync(file, buf); } catch (err) { out.errors.push(`restore failed ${file}: ${err.message}`); }
-    }
-    out.rolledBack = true;
-    out.changes = [];
-  };
+  const prepared = await journaledPlan(repo, steps, journal);
+  out.changes = prepared.changes;
+  out.skipped = prepared.skipped;
   try {
-    for (const [file, content] of pending) fs.writeFileSync(file, content);
-    const dependencyChanged = out.changes.some((change) => change.type === 'dependency');
-    const lockFile = path.join(repo, 'package-lock.json');
-    if (dependencyChanged && fs.existsSync(lockFile)) {
-      if (!originals.has(lockFile)) originals.set(lockFile, readText(lockFile));
-      const sync = syncDependencies ? normalize(await syncDependencies(repo)) : { passed: false, output: 'dependency lock sync callback missing' };
-      if (!sync.passed) {
-        out.errors.push(`package-lock sync failed: ${sync.output || sync.exitCode || 'unknown error'}`);
-        restore();
-        return out;
-      }
-      out.changes.push({ type: 'dependency-lock', file: 'package-lock.json', detail: 'lockfile synchronized' });
-    }
-    if (pending.size) {
-      out.after = normalize(await runTests(repo));
-      if (!out.after.passed) { out.errors.push('tests failed after changes; rolled back'); restore(); }
-    }
+    await applyPlan(repo, out, prepared, runTests, syncDependencies, journal);
   } catch (err) {
     out.errors.push(err.message);
-    restore();
+    restoreOriginals(out, prepared.originals);
   }
   if (out.rolledBack) out.changes = [];
   return out;
