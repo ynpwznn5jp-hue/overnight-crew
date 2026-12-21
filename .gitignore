@@ -9,3 +9,5 @@ scratch/
 crew.stdout
 crew.stderr
 .DS_Store
+video/frames/
+video/frames-preview/

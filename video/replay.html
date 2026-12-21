@@ -1,0 +1,271 @@
+<!doctype html>
+<!--
+  Night Shift demo replay. Pure function of time: window.renderAt(seconds) draws the frame.
+  ALL data comes from video/data.json, which scripts/demo_extract.js builds from the real run logs.
+  Live preview: serve the repo (python3 -m http.server) and open /video/replay.html (autoplays).
+  Frame capture: scripts/build_demo_video.js calls renderAt(t) for every frame.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Night Shift demo replay</title>
+<style>
+  :root { --bg:#0b0f14; --panel:#121923; --line:#243040; --fg:#e6edf3; --dim:#8b98a8; --green:#4ade80; --amber:#fbbf24; --red:#f87171; --blue:#60a5fa; --purple:#c4b5fd; --cyan:#67e8f9; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:1920px; height:1080px; background:var(--bg); color:var(--fg); overflow:hidden;
+    font-family:"Helvetica Neue", Helvetica, Arial, sans-serif; }
+  .mono { font-family:Menlo, Monaco, "Courier New", monospace; }
+  #hdr { position:absolute; left:0; top:0; width:1920px; height:70px; padding:0 60px; display:flex; align-items:center; justify-content:space-between;
+    border-bottom:1px solid var(--line); font-size:24px; color:var(--dim); letter-spacing:.08em; }
+  #hdr b { color:var(--green); letter-spacing:.14em; }
+  #scene { position:absolute; left:60px; top:96px; width:1800px; height:830px; }
+  #cap { position:absolute; left:0; top:936px; width:1920px; height:144px; padding:14px 60px; background:#0f151d; border-top:1px solid var(--line); }
+  #cap .c { font-size:30px; line-height:38px; color:var(--fg); }
+  #cap .s { font-size:19px; margin-top:6px; color:var(--dim); }
+  #bar { position:absolute; left:0; top:934px; height:3px; background:var(--green); }
+  h1 { font-size:116px; letter-spacing:-.02em; }
+  h2 { font-size:56px; margin-bottom:26px; letter-spacing:-.01em; }
+  .sub { font-size:36px; color:var(--dim); line-height:48px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:20px 24px; }
+  .card.on { border-color:var(--green); box-shadow:0 0 0 2px rgba(74,222,128,.25); }
+  .card h3 { font-size:30px; margin-bottom:8px; color:var(--green); }
+  .card p { font-size:21px; line-height:28px; color:#c7d2de; }
+  .log { background:#070a0e; border:1px solid var(--line); border-radius:12px; padding:14px 18px; overflow:hidden; font-size:18px; line-height:22px; white-space:pre-wrap; word-break:break-all; }
+  .log .l { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .log.wrap .l { white-space:pre-wrap; word-break:break-all; overflow:visible; margin-bottom:6px; }
+  .e-STEP_START,.e-STEP_DONE { color:var(--cyan); } .e-CHECKPOINT,.e-STEP_INPUT { color:#5b6878; }
+  .e-LLM_CALL { color:var(--purple); } .e-PLAN_READY { color:var(--blue); } .e-SCRATCH_COMMIT_SKIPPED { color:var(--amber); }
+  .e-REPO_START { color:#e6edf3; } .e-REPO_DONE.ok,.e-CYCLE_DONE { color:var(--green); } .e-REPO_FAILED,.fail { color:var(--red); }
+  table { border-collapse:collapse; width:100%; }
+  th, td { text-align:left; vertical-align:top; padding:12px 14px; border-bottom:1px solid var(--line); }
+  th { color:var(--dim); font-weight:500; font-size:20px; letter-spacing:.06em; text-transform:uppercase; }
+  td { font-size:20px; line-height:27px; color:#c7d2de; }
+  td.r { font-family:Menlo, monospace; color:var(--green); font-size:22px; }
+  .stat { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px 26px; }
+  .stat .n { white-space:nowrap; font-size:72px; font-weight:700; line-height:90px; }
+  .stat .k { font-size:22px; color:var(--dim); line-height:28px; margin-top:6px; }
+  .caret::after { content:"\2588"; color:var(--green); margin-left:2px; }
+  .tag { display:inline-block; padding:2px 12px; border:1px solid var(--line); border-radius:999px; font-size:20px; color:var(--dim); margin-right:8px; }
+</style>
+</head>
+<body>
+<div id="hdr"><span><b>NIGHT SHIFT</b> &nbsp;/&nbsp; <span id="tag"></span></span><span id="clk" class="mono"></span></div>
+<div id="scene"></div>
+<div id="bar"></div>
+<div id="cap"><div class="c"></div><div class="s mono"></div></div>
+<script>
+let D = null;
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const typed = (s, u, delay, cps) => s.slice(0, Math.floor(clamp(u - delay, 0, 1e9) * cps));
+const CST = 6 * 3600e3;
+const fmtT = (ms) => new Date(ms - CST).toISOString().slice(11, 19);
+const fmtDT = (ms) => new Date(ms - CST).toISOString().slice(0, 16).replace('T', ' ');
+const fmtDur = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 3600)}h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}m ${String(s % 60).padStart(2, '0')}s`; };
+const fmtDurM = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`; };
+
+function logLine(raw, cls) {
+  let ev = ''; try { ev = JSON.parse(raw).event; } catch {}
+  let c = `e-${ev}`; if (ev === 'REPO_DONE') c += raw.includes('"status":"succeeded"') ? ' ok' : ' fail';
+  return `<div class="l ${c}">${esc(raw)}</div>`;
+}
+
+// ---- scenes: [id, tag, duration seconds, caption, source] ----
+const SCENES = [
+  ['title', 'DEMO', 6, 'Replayed from real run logs. No screen recording.', 'video/data.json  <-  runs/2026-12-19/*/orchestrator.jsonl, reports/*.md, PROVENANCE.md'],
+  ['problem', '1 / PROBLEM', 14, 'Small repos drift while nobody is watching. The crew finds the drift and fixes only what is provably safe.', 'checkpoints/report-*.md (reporter output, cycle 18)  .  README.md "Safety boundary"'],
+  ['crew', '2 / THE CREW', 26, 'Five agents in one checkpointed Omega workflow, run per repo. Each line on the right is a real event from run 2, cycle 1.', 'crew/*.js doc comments  .  runs/2026-12-19/run2-6h/orchestrator.jsonl lines 1-30'],
+  ['manual', '3 / FIRST REAL CYCLE', 18, 'The first real cycle failed at the planner for all three repos. A one-line adapter fix, then the rerun passed.', 'reports/manual-cycle.md'],
+  ['run1', '4 / RUN 1: THE BUG', 18, 'Run 1 failed in the reviewer on 32 of 48 repo-runs. The fix landed an hour in, but the running process kept the old code.', 'runs/2026-12-19/final-6h/orchestrator.jsonl  .  git 6d74e8d'],
+  ['run2', '5 / RUN 2 REPLAY', 50, '', 'runs/2026-12-19/run2-6h/orchestrator.jsonl, every line replayed verbatim (fast-forward)'],
+  ['results', '6 / RESULTS', 18, 'What the logs prove, and what they do not.', 'counted from run2-6h/orchestrator.jsonl  .  reports/morning-report.md'],
+  ['prov', '7 / PROVENANCE', 14, 'The crew modules were written in headless Tirion sessions. Hand edits are listed, not hidden.', 'PROVENANCE.md  .  reports/hand-edits.md'],
+  ['end', 'END', 6, '', ''],
+];
+let T0 = []; { let a = 0; SCENES.forEach((s) => { T0.push(a); a += s[2]; }); var TOTAL = a; }
+
+const R = {}; // scene renderers return {html, cap?}
+
+R.title = (u) => {
+  const s = D.run2.stats;
+  return `<div style="padding-top:170px"><h1>Night Shift</h1>
+  <div class="sub" style="margin-top:26px;max-width:1500px">${esc(D.title)}</div>
+  <div class="sub mono" style="margin-top:70px;font-size:30px;color:var(--green)">${typed(`run 2: ${s.cycles} cycles, ${s.count} logged events, ${fmtDur(s.last - s.first)} logged span`, u, 1.2, 40)}<span class="caret"></span></div></div>`;
+};
+
+R.problem = (u) => {
+  let h = `<h2>The problem: unattended repos drift</h2><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px">`;
+  Object.entries(D.problem).forEach(([repo, p], i) => {
+    const on = u > 1 + i * 1.6;
+    h += `<div class="card" style="opacity:${on ? 1 : 0};min-height:430px"><h3 class="mono">${esc(repo)}</h3>
+      <p style="color:var(--dim);margin-bottom:6px">FINDINGS</p>${p.findings.map((f) => `<p class="mono" style="font-size:20px">${esc(f)}</p>`).join('')}
+      <p style="color:var(--dim);margin:16px 0 6px">HUMAN NEEDED</p>${p.human.slice(0, 3).map((f) => `<p class="mono" style="font-size:18px;color:var(--amber)">${esc(f)}</p>`).join('')}
+      ${p.human.length > 3 ? `<p class="mono" style="font-size:18px;color:var(--dim)">+ ${p.human.length - 3} more</p>` : ''}</div>`;
+  });
+  h += `</div><div class="sub" style="margin-top:34px;opacity:${u > 7 ? 1 : 0};font-size:30px">Constraint: it only works on scratch copies, only same-major dependency bumps and README fixes, gated by tests and a local-model reviewer.</div>`;
+  return h;
+};
+
+R.crew = (u) => {
+  const steps = ['triage', 'planner', 'fixer', 'reviewer', 'reporter'];
+  const cyc = D.run2.lines.slice(0, 30).map((l) => l[3]).filter((r) => !/"event":"(CHECKPOINT|STEP_INPUT)"/.test(r));
+  const upto = cyc.slice(0, clamp(Math.floor((u - 2) * 1.0), 0, cyc.length));
+  let active = null;
+  if (upto.length) { const j = JSON.parse(upto[upto.length - 1]); active = j.step || (/REPO_|CYCLE/.test(j.event) ? 'orchestrator' : (j.event === 'PLAN_READY' || j.event === 'LLM_CALL' ? null : null)); if (!active && /PLAN_READY|LLM_CALL/.test(j.event)) { const last = [...upto].reverse().map((r) => JSON.parse(r).step).find(Boolean); active = last; } }
+  let h = `<div style="display:grid;grid-template-columns:1020px 1fr;gap:24px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-content:start">`;
+  D.crew.forEach((c, i) => {
+    const on = u > 0.5 + i * 0.6;
+    h += `<div class="card ${active === c.name ? 'on' : ''}" style="opacity:${on ? 1 : 0};min-height:236px"><h3 class="mono">${c.name}</h3><p>${esc(c.text)}</p></div>`;
+  });
+  h += `</div><div><div class="mono" style="color:var(--dim);font-size:18px;margin-bottom:8px">run2-6h  .  cycle 1  .  study-line  (CHECKPOINT/STEP_INPUT lines hidden)</div>
+   <div class="log wrap" style="height:740px;font-size:16px;line-height:20px">${upto.map((r) => logLine(r)).join('')}</div></div></div>`;
+  return h;
+};
+
+R.manual = (u) => {
+  const m = D.manual;
+  const cols = [0, 1, 2, 3, 4];
+  let h = `<h2 style="margin-bottom:14px">Manual cycle: ${(m.durationMs / 1000).toFixed(1)} s, three repos, five stages each</h2>
+   <table><tr>${cols.map((c) => `<th>${esc(m.header[c])}</th>`).join('')}</tr>`;
+  m.rows.forEach((r, i) => { const on = u > 0.8 + i * 1.2; h += `<tr style="opacity:${on ? 1 : 0}">${cols.map((c, k) => `<td class="${k === 0 ? 'r' : ''}">${esc(r[c])}</td>`).join('')}</tr>`; });
+  h += `</table><div style="margin-top:22px;padding:18px 22px;border:1px solid var(--red);border-radius:12px;opacity:${u > 5 ? 1 : 0}"><div style="color:var(--red);font-size:22px;margin-bottom:6px" class="mono">WHAT WENT WRONG FIRST</div>
+   <div style="font-size:23px;line-height:31px;color:#c7d2de">${esc(typed(m.manualFix || D.manualFix, u, 5.2, 55))}</div></div>
+   <div class="mono" style="margin-top:16px;font-size:22px;color:var(--green);opacity:${u > 14 ? 1 : 0}">${D.manualVerify.map(esc).join('   .   ')}</div>`;
+  return h;
+};
+
+R.run1 = (u) => {
+  const s = D.run1.stats; const f = D.run1.failLine;
+  const shown = f.length > 640 ? f.slice(0, 640) + ' ...[display truncated]' : f;
+  const fj = JSON.parse(f);
+  const skip = D.run2.lines.find((l) => l[1] === 'SCRATCH_COMMIT_SKIPPED')[3];
+  let h = `<div style="display:grid;grid-template-columns:1fr 640px;gap:28px"><div>
+   <div class="mono" style="color:var(--red);font-size:22px;margin-bottom:8px">run 1, cycle ${fj.cycle}, ${fj.repo}: first reviewer failure (verbatim)</div>
+   <div class="log" style="height:250px;font-size:19px;line-height:25px;color:var(--red);white-space:pre-wrap;word-break:break-all;border-color:var(--red)">${esc(typed(shown, u, 0.6, 180))}</div>
+   <div style="margin-top:26px;opacity:${u > 6 ? 1 : 0}"><div class="mono" style="color:var(--green);font-size:22px;margin-bottom:8px">fix: git ${esc(D.fixCommit.hash)}  (${esc(D.fixCommit.date)} CST)</div>
+    <div style="font-size:34px;line-height:44px">${esc(D.fixCommit.subject)}</div></div>
+   <div style="margin-top:26px;opacity:${u > 10 ? 1 : 0}"><div class="mono" style="color:var(--amber);font-size:22px;margin-bottom:8px">run 2 on the fixed code (verbatim)</div>
+    <div class="log" style="font-size:19px;line-height:25px;color:var(--amber);white-space:pre-wrap;word-break:break-all">${esc(typed(skip, u, 10.4, 140))}</div></div></div>
+   <div><table><tr><th>Run 1 repo</th><th>ok</th><th>failed</th></tr>`;
+  Object.entries(s.perRepo).forEach(([r, v], i) => { h += `<tr style="opacity:${u > 3 + i * .8 ? 1 : 0}"><td class="mono" style="font-size:22px">${esc(r)}</td><td class="mono" style="color:var(--green);font-size:30px">${v.succeeded}</td><td class="mono ${v.failed ? 'fail' : ''}" style="font-size:30px">${v.failed}</td></tr>`; });
+  h += `</table><div class="mono" style="margin-top:20px;font-size:20px;line-height:28px;color:var(--dim);opacity:${u > 5 ? 1 : 0}">${s.cycles} cycles, ${fmtDur(s.last - s.first)} logged span<br>${s.reviewerFails} REPO_FAILED events in night_shift_reviewer</div></div></div>`;
+  return h;
+};
+
+// cumulative counters over run 2 lines, built lazily
+let CUM = null;
+function buildCum() {
+  CUM = [];
+  const c = { cycles: 0, skipped: 0, commits: 0, llm: 0, repos: {} };
+  D.run2.lines.forEach((l) => {
+    const ev = l[1]; const repo = l[2];
+    if (ev === 'CYCLE_DONE') c.cycles += 1;
+    if (ev === 'SCRATCH_COMMIT_SKIPPED') c.skipped += 1;
+    if (ev === 'SCRATCH_COMMIT') c.commits += 1;
+    if (ev === 'LLM_CALL') c.llm += 1;
+    if (ev === 'REPO_DONE') { const r = c.repos[repo] = c.repos[repo] || { ok: 0, fail: 0 }; l[3].includes('"status":"succeeded"') ? r.ok++ : r.fail++; }
+    CUM.push(JSON.parse(JSON.stringify(c)));
+  });
+}
+
+R.run2 = (u) => {
+  if (!CUM) buildCum();
+  const L = D.run2.lines; const g = D.run2.gapStartIdx; const n = L.length;
+  // pacing: A fast-forward to the hang, B wait through the gap, C finish
+  const A = 24, B = 10, C = 12;
+  let idx; let inGap = false; let gapFrac = 0;
+  if (u < A) idx = Math.round(g * (u / A));
+  else if (u < A + B) { idx = g; inGap = true; gapFrac = (u - A) / B; }
+  else idx = Math.min(n, Math.round(g + (n - g) * clamp((u - A - B) / (C - 2), 0, 1)));
+  idx = clamp(idx, 1, n);
+  const lastT = L[idx - 1][0];
+  const nowT = inGap ? D.gap.fromT + (D.gap.toT - D.gap.fromT) * gapFrac : lastT;
+  const t0 = D.run2.stats.first; const t1 = D.run2.stats.last; const span = t1 - t0;
+  const cum = CUM[idx - 1];
+  const W = 1800; const x = (t) => ((t - t0) / span) * W;
+  let bar = `<div style="position:relative;height:96px;margin:6px 0 16px"><div style="position:absolute;left:0;top:34px;width:${W}px;height:22px;background:#17202b;border-radius:6px"></div>
+    <div style="position:absolute;left:${x(D.gap.fromT)}px;top:34px;width:${x(D.gap.toT) - x(D.gap.fromT)}px;height:22px;background:rgba(248,113,113,.28);border:1px solid var(--red);border-radius:4px"></div>`;
+  D.run2CycleDone.forEach((t) => { if (t <= nowT) bar += `<div style="position:absolute;left:${x(t) - 3}px;top:30px;width:6px;height:30px;background:var(--green);border-radius:2px"></div>`; });
+  bar += `<div style="position:absolute;left:${x(nowT) - 2}px;top:14px;width:4px;height:62px;background:#fff"></div>
+    <div class="mono" style="position:absolute;left:0;top:70px;font-size:18px;color:var(--dim)">${fmtDT(t0)} CST</div>
+    <div class="mono" style="position:absolute;right:0;top:70px;font-size:18px;color:var(--dim)">${fmtDT(t1)} CST</div>
+    <div class="mono" style="position:absolute;left:${x(D.gap.fromT)}px;top:70px;font-size:18px;color:var(--red);opacity:${nowT > D.gap.fromT ? 1 : 0}">no events: ${fmtDurM(D.gap.toT - D.gap.fromT)}</div></div>`;
+  const repoChip = (r) => { const v = cum.repos[r] || { ok: 0, fail: 0 }; return `<div class="stat" style="padding:10px 18px"><div class="mono" style="font-size:20px;color:var(--dim)">${r}</div><div class="mono" style="font-size:28px;white-space:nowrap"><span style="color:var(--green)">${v.ok} ok</span> <span style="color:${v.fail ? 'var(--red)' : '#5b6878'}">${v.fail} fail</span></div></div>`; };
+  const gapMs = nowT - D.gap.fromT;
+  let h = `<div style="display:flex;align-items:baseline;justify-content:space-between"><h2 style="margin-bottom:6px">Run 2 &middot; <span class="mono" style="color:var(--green)">${fmtDT(nowT)} CST</span></h2>
+    <div class="mono" style="font-size:24px;color:var(--dim)">elapsed ${fmtDur(nowT - t0)} &nbsp; line ${idx}/${n}</div></div>${bar}
+    <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-bottom:16px">
+     <div class="stat" style="padding:10px 18px"><div class="mono" style="font-size:20px;color:var(--dim)">cycles done</div><div class="mono" style="font-size:34px">${cum.cycles}</div></div>
+     ${['study-line', 'fix-my-site', 'print-shop'].map(repoChip).join('')}
+     <div class="stat" style="padding:10px 18px"><div class="mono" style="font-size:20px;color:var(--dim)">SCRATCH_COMMIT</div><div class="mono" style="font-size:34px">${cum.commits}</div></div>
+     <div class="stat" style="padding:10px 18px"><div class="mono" style="font-size:20px;color:var(--dim)">..._SKIPPED</div><div class="mono" style="font-size:34px;color:var(--amber)">${cum.skipped}</div></div></div>`;
+  const rows = 17;
+  const from = Math.max(0, idx - rows);
+  let lines = L.slice(from, idx).map((l) => logLine(l[3])).join('');
+  h += `<div class="log" style="height:${rows * 22 + 30}px;position:relative">${lines}${inGap ? `<div style="position:absolute;left:0;right:0;bottom:0;top:0;background:rgba(7,10,14,.94);line-height:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center"><div class="mono" style="font-size:30px;color:var(--dim)">last event: ${fmtT(D.gap.fromT)} CST  planner STEP_START (study-line, cycle 16)</div><div class="mono fail" style="font-size:84px;margin-top:8px">${fmtDur(gapMs)}</div><div style="font-size:30px;color:var(--dim)">no log events</div></div>` : ''}</div>`;
+  return h;
+};
+
+R.results = (u) => {
+  const s = D.run2.stats; const pr = s.perRepo;
+  const ok = Object.values(pr).reduce((a, v) => a + v.succeeded, 0); const fail = Object.values(pr).reduce((a, v) => a + v.failed, 0);
+  const fj = JSON.parse(D.run2Failed[0]); const failWhy = `${fj.repo} cycle ${fj.cycle}, ${fj.failedSteps[0].nodeId.replace('night_shift_', '')}, ${fj.failedSteps[0].error}`;
+  const cards = [
+    [s.cycles, 'cycles completed in run 2', 'var(--green)'],
+    [`${ok}/${ok + fail}`, `repo-runs succeeded (${fail} failed: ${failWhy})`, 'var(--green)'],
+    [s.llm, 'local-model LLM calls logged (qwen2.5-coder:7b)', 'var(--purple)'],
+    [fmtDur(s.last - s.first), 'logged span, first to last event', 'var(--fg)'],
+    [s.commits, 'SCRATCH_COMMIT events: no new fix was committed in run 2', 'var(--red)'],
+    [s.skipped, 'SCRATCH_COMMIT_SKIPPED: reviewed files had no staged changes', 'var(--amber)'],
+  ];
+  let h = `<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:22px">`;
+  cards.forEach((c, i) => { h += `<div class="stat" style="opacity:${u > 0.6 + i * 1.2 ? 1 : 0};min-height:250px"><div class="n mono" style="color:${c[2]}">${esc(c[0])}</div><div class="k">${esc(c[1])}</div></div>`; });
+  h += `</div><div style="margin-top:28px;font-size:29px;line-height:40px;color:#c7d2de;opacity:${u > 9 ? 1 : 0}">Honest read: the pipeline ran unattended and recovered after the planner hang, but the logs do not show why the fixer's kept changes matched the baseline. The cause of the 6h 34m hang is also not in the logs. Both are open items in the morning report.</div>`;
+  return h;
+};
+
+R.prov = (u) => {
+  const p = D.provenance;
+  let h = `<table><tr><th>Session export</th><th>Outcome</th><th>Tool calls</th><th>Model</th><th>Wrote / edited</th></tr>`;
+  p.rows.forEach((r, i) => { h += `<tr style="opacity:${u > 0.4 + i * 0.5 ? 1 : 0}"><td class="mono" style="font-size:20px">${esc(r[0])}</td><td class="mono" style="font-size:20px;color:${r[2] === 'completed' ? 'var(--green)' : 'var(--amber)'}">${esc(r[2])}</td><td class="mono" style="font-size:20px">${esc(r[3])}</td><td class="mono" style="font-size:20px">${esc(r[4])}</td><td class="mono" style="font-size:18px">${esc(r[5])}</td></tr>`; });
+  h += `</table><div style="margin-top:24px;font-size:30px;line-height:42px;opacity:${u > 5.4 ? 1 : 0}">${p.rows.length} Tirion sessions, ${p.toolCalls} tool calls. Hand edits after generation: <span class="mono" style="font-size:25px;color:var(--amber)">${D.handEdits.map(esc).join(', ')}</span></div>`;
+  return h;
+};
+
+R.end = (u) => `<div style="padding-top:190px"><h1 style="font-size:96px">Night Shift</h1>
+  <div class="sub" style="margin-top:30px">Every log line and number on screen was read from the real run logs and reports by <span class="mono" style="color:var(--green);font-size:32px">scripts/build_demo_video.js</span></div>
+  <div class="sub mono" style="margin-top:40px;font-size:30px;color:var(--green)">${esc(D.repoUrl)}</div></div>`;
+
+function dynamicText() {
+  const s1 = D.run1.stats; const cyc = s1.cycles * Object.keys(s1.perRepo).length;
+  SCENES.find((s) => s[0] === 'run1')[3] = `Run 1 failed in the reviewer on ${s1.reviewerFails} of ${cyc} repo-runs. The fix landed about an hour in, but the running process kept the old code.`;
+}
+window.renderAt = function (t) {
+  t = clamp(t, 0, TOTAL - 0.001);
+  let i = SCENES.length - 1; while (T0[i] > t) i -= 1;
+  const [id, tag, dur, cap, src] = SCENES[i]; const u = t - T0[i];
+  const fade = Math.min(1, u / 0.35, (dur - u) / 0.35);
+  $('tag').textContent = tag;
+  $('clk').textContent = `${String(Math.floor(t / 60)).padStart(1, '0')}:${String(Math.floor(t % 60)).padStart(2, '0')} / ${Math.floor(TOTAL / 60)}:${String(Math.round(TOTAL % 60)).padStart(2, '0')}`;
+  $('scene').style.opacity = clamp(fade * 1.0, 0, 1);
+  $('scene').innerHTML = R[id](u);
+  $('cap').style.display = cap || src ? 'block' : 'none';
+  let c = cap;
+  if (id === 'run2') c = u < 24 ? 'Run 2 fast-forward: every logged event, in order, from the start of the unattended run.' : (u < 34 ? 'Cycle 16: the study-line planner call hangs. The log goes silent while the clock keeps moving.' : 'The call finally errors out, and the crew carries on through cycles 17 and 18.');
+  document.querySelector('#cap .c').textContent = c;
+  document.querySelector('#cap .s').textContent = 'source: ' + src;
+  $('bar').style.width = (t / TOTAL) * 1920 + 'px';
+  return { scene: id, u, total: TOTAL };
+};
+
+window.ready = fetch('data.json').then((r) => r.json()).then((d) => { D = d; dynamicText(); return document.fonts.ready; }).then(() => {
+  window.TOTAL = TOTAL;
+  const q = new URLSearchParams(location.search);
+  if (q.has('t')) window.renderAt(parseFloat(q.get('t')));
+  else if (!q.has('capture')) { const s = performance.now(); (function tick() { window.renderAt(((performance.now() - s) / 1000) % TOTAL); requestAnimationFrame(tick); })(); }
+  return TOTAL;
+});
+</script>
+</body>
+</html>
