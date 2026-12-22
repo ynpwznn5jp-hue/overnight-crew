@@ -7,9 +7,11 @@
  *   node scripts/build_demo_video.js --no-extract   # reuse the committed video/data.json
  *
  * Needs: Node 22+ (global WebSocket/fetch), Google Chrome, ffmpeg. ffprobe is used for the duration check
- * when found (env FFPROBE, or PATH); otherwise the duration is read from `ffmpeg -i`.
- * Env overrides: CHROME, FFMPEG, FFPROBE, FPS (default 10).
- * Output: video/night-shift-demo.mp4 (H.264, 1920x1080, yuv420p, 30 fps). Frames go to video/frames/ (gitignored).
+ * when found; otherwise the duration is read from `ffmpeg -i`. Binaries are not searched on PATH: only fixed
+ * absolute locations are tried (/opt/homebrew/bin, /usr/local/bin, /usr/bin, the app bundles).
+ * Env overrides: CHROME, FFMPEG, FFPROBE (absolute paths only), FPS (default 10).
+ * Output: video/night-shift-demo.mp4 (H.264, 1920x1080, yuv420p, 30 fps). Frames go to video/frames/ and
+ * Chrome's throwaway profiles to video/.tmp/ (both gitignored).
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -23,19 +25,35 @@ const FPS = Number(process.env.FPS || 10);
 const W = 1920; const H = 1080;
 const MAX_SECONDS = 180;
 
+// Binaries are never looked up through PATH: only the fixed absolute locations below are tried.
+// An env override (CHROME, FFMPEG, FFPROBE) must be an absolute path too.
+function override(name) {
+  const v = process.env[name];
+  if (v && !path.isAbsolute(v)) throw new Error(`${name} must be an absolute path (got "${v}")`);
+  return v || null;
+}
 function which(cands, args = ['-version']) {
   for (const c of cands.filter(Boolean)) {
+    if (!fs.existsSync(c)) continue;
     const r = spawnSync(c, args, { encoding: 'utf8' });
     if (!r.error && /version/i.test((r.stdout || '') + (r.stderr || ''))) return c;
   }
   return null;
 }
-const CHROME = process.env.CHROME || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'google-chrome', 'chromium']
-  .find((c) => (c.includes('/') ? fs.existsSync(c) : spawnSync('which', [c]).status === 0));
-const FFMPEG = which([process.env.FFMPEG, 'ffmpeg', '/Applications/Hermes Agent.app/Contents/Resources/agent-payload/tools/ffmpeg-9.0.1-darwin-arm64/ffmpeg']);
-const FFPROBE = which([process.env.FFPROBE, 'ffprobe']);
-if (!CHROME) throw new Error('Chrome not found (set CHROME=/path/to/chrome)');
-if (!FFMPEG) throw new Error('ffmpeg not found (set FFMPEG=/path/to/ffmpeg)');
+const BIN_DIRS = ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin'];
+const CHROME = override('CHROME') || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((c) => fs.existsSync(c));
+const FFMPEG = which([override('FFMPEG'), ...BIN_DIRS.map((d) => `${d}/ffmpeg`), '/Applications/Hermes Agent.app/Contents/Resources/agent-payload/tools/ffmpeg-9.0.1-darwin-arm64/ffmpeg']);
+const FFPROBE = which([override('FFPROBE'), ...BIN_DIRS.map((d) => `${d}/ffprobe`)]);
+if (!CHROME) throw new Error('Chrome not found in the fixed locations (set CHROME=/absolute/path/to/chrome)');
+if (!FFMPEG) throw new Error('ffmpeg not found in the fixed locations (set FFMPEG=/absolute/path/to/ffmpeg)');
+
+// Chrome's throwaway profiles live in video/.tmp/ (gitignored, owner-only) inside the repo, not in the shared system temp dir.
+const TMP = path.join(VIDEO, '.tmp');
+function tempProfile(prefix) {
+  fs.mkdirSync(TMP, { recursive: true, mode: 0o700 });
+  return fs.mkdtempSync(path.join(TMP, prefix));
+}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -75,7 +93,7 @@ async function captureSonar() {
     const main = (br.branches || []).find((b) => b.isMain) || {};
     fs.writeFileSync(qgFile, `${JSON.stringify({ fetchedAt: new Date().toISOString(), page: SONAR_PAGE, api: `https://sonarcloud.io/api/qualitygates/project_status?projectKey=${SONAR_KEY}`, projectStatus: gate.projectStatus, mainBranch: { name: main.name, status: main.status, analysisDate: main.analysisDate, commit: main.commit && { sha: main.commit.sha, message: main.commit.message } } }, null, 2)}\n`);
     const port = 9700 + Math.floor(Math.random() * 200);
-    const profile = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'ns-sonar-'));
+    const profile = tempProfile('ns-sonar-');
     const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--hide-scrollbars',
       '--force-device-scale-factor=1', '--no-first-run', '--window-size=1600,830', 'about:blank'], { stdio: 'ignore' });
     try {
@@ -105,7 +123,7 @@ async function capture(previewTimes) {
   fs.rmSync(FRAMES, { recursive: true, force: true });
   fs.mkdirSync(FRAMES, { recursive: true });
   const port = 9400 + Math.floor(Math.random() * 300);
-  const profile = fs.mkdtempSync(path.join(process.env.TMPDIR || '/tmp', 'ns-chrome-'));
+  const profile = tempProfile('ns-chrome-');
   const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--allow-file-access-from-files',
     '--hide-scrollbars', '--force-device-scale-factor=1', '--no-first-run', `--window-size=${W},${H}`, 'about:blank'], { stdio: 'ignore' });
   try {
@@ -159,7 +177,7 @@ function verify() {
 
 (async () => {
   if (!process.argv.includes('--no-extract')) {
-    if (fs.existsSync(path.join(ROOT, 'runs/2026-12-19/run2-6h/orchestrator.jsonl'))) execFileSync('node', [path.join(__dirname, 'demo_extract.js')], { stdio: 'inherit' });
+    if (fs.existsSync(path.join(ROOT, 'runs/2026-12-19/run2-6h/orchestrator.jsonl'))) execFileSync(process.execPath, [path.join(__dirname, 'demo_extract.js')], { stdio: 'inherit' });
     else console.log('runs/ not present: reusing committed video/data.json');
   }
   if (!process.argv.includes('--no-sonar')) await captureSonar();

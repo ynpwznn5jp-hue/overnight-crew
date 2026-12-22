@@ -121,7 +121,7 @@ R.crew = (u) => {
   const cyc = D.run2.lines.slice(0, 30).map((l) => l[3]).filter((r) => !/"event":"(CHECKPOINT|STEP_INPUT)"/.test(r));
   const upto = cyc.slice(0, clamp(Math.floor((u - 2) * 1.0), 0, cyc.length));
   let active = null;
-  if (upto.length) { const j = JSON.parse(upto[upto.length - 1]); active = j.step || (/REPO_|CYCLE/.test(j.event) ? 'orchestrator' : (j.event === 'PLAN_READY' || j.event === 'LLM_CALL' ? null : null)); if (!active && /PLAN_READY|LLM_CALL/.test(j.event)) { const last = [...upto].reverse().map((r) => JSON.parse(r).step).find(Boolean); active = last; } }
+  if (upto.length) { const j = JSON.parse(upto[upto.length - 1]); active = j.step || (/REPO_|CYCLE/.test(j.event) ? 'orchestrator' : null); if (!active && /PLAN_READY|LLM_CALL/.test(j.event)) { const last = [...upto].reverse().map((r) => JSON.parse(r).step).find(Boolean); active = last; } }
   let h = `<div style="display:grid;grid-template-columns:1020px 1fr;gap:24px"><div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-content:start">`;
   D.crew.forEach((c, i) => {
     const on = u > 0.5 + i * 0.6;

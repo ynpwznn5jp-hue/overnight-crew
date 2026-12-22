@@ -19,6 +19,8 @@ const ROOT = path.resolve(__dirname, '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const RUN2 = 'runs/2026-12-19/run2-6h/orchestrator.jsonl';
 const RUN1 = 'runs/2026-12-19/final-6h/orchestrator.jsonl';
+// git is run from a fixed absolute path, never looked up through PATH.
+const GIT = ['/usr/bin/git', '/opt/homebrew/bin/git', '/usr/local/bin/git'].find((p) => fs.existsSync(p));
 
 function events(rel) {
   const out = [];
@@ -180,7 +182,8 @@ function main() {
   const hand = mdTable(read('reports/hand-edits.md'), '| File');
   const pkg = JSON.parse(read('package.json'));
   const firstFail = ev1.find((x) => x.ev === 'REPO_FAILED' && x.e.failedSteps.some((s) => s.nodeId === 'night_shift_reviewer'));
-  const fixCommit = execFileSync('git', ['show', '-s', '--format=%h|%ad|%s', '--date=format:%Y-%m-%d %H:%M', '6d74e8d'], { cwd: ROOT, encoding: 'utf8' }).trim().split('|');
+  if (!GIT) throw new Error('git not found at /usr/bin/git, /opt/homebrew/bin/git or /usr/local/bin/git');
+  const fixCommit = execFileSync(GIT, ['show', '-s', '--format=%h|%ad|%s', '--date=format:%Y-%m-%d %H:%M', '6d74e8d'], { cwd: ROOT, encoding: 'utf8' }).trim().split('|');
   const gapEnd = ev2[s2.maxGap.fromIdx + 1];
   const gapStart = ev2[s2.maxGap.fromIdx];
   const problem = {};

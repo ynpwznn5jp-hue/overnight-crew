@@ -15,4 +15,4 @@ How it works:
 
 Scenes (175 s): title, problem, crew, Tirion session, first real cycle, run 1, run 2 replay, results, pull the plug, SonarQube Cloud, provenance, end.
 
-Env overrides: `CHROME`, `FFMPEG`, `FFPROBE`, `FPS`. Needs Node 22+.
+Env overrides: `CHROME`, `FFMPEG`, `FFPROBE` (absolute paths only), `FPS`. Needs Node 22+. Binaries are not searched on `PATH`: the scripts try fixed absolute locations (`/opt/homebrew/bin`, `/usr/local/bin`, `/usr/bin`, the Chrome app bundle), so set the override if yours is elsewhere. Chrome's throwaway profiles go to `video/.tmp/` (gitignored), not the system temp directory.

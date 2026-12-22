@@ -11,3 +11,4 @@ crew.stderr
 .DS_Store
 video/frames/
 video/frames-preview/
+video/.tmp/
