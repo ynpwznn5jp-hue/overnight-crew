@@ -2,6 +2,25 @@
 
 Night Shift 2026: a checkpointed Omega maintenance crew built with Tirion.
 
+## What the agents do
+
+Small repos drift: dependencies fall behind, and README commands and paths stop matching the code. Five agents check for that every 25 minutes, one repo at a time, as steps of one Omega workflow:
+
+1. **triage** runs `npm outdated` / `pip list --outdated` and checks the commands and file paths the README mentions.
+2. **planner** asks a local model to rank the findings and write a fix plan.
+3. **fixer** applies only the steps classified safe, runs the repo's tests before and after, and rolls back if they fail.
+4. **reviewer** asks the local model to read the diff and test output, then keeps or reverts the change.
+5. **reporter** writes the morning report.
+
+Each agent passes its output to the next through the checkpointed workflow state.
+
+## AI tools used
+
+- **Tirion** (provider `claude_code`, model `claude-sonnet-5-5`): wrote the crew modules, the crash-safety scripts and the tests.
+- **Omega** (`@future-agi/omega-core`): runs the workflow and its checkpoints.
+- **Ollama with `qwen2.5-coder:7b`**: the planner and reviewer model at runtime. No cloud model is called at runtime.
+- **Claude models run through Claude Code and Hermes Agent**: used outside Tirion for run monitoring, the hand edits listed in `reports/hand-edits.md`, the demo-video scripts, the morning report and the submission text.
+
 ## Provenance
 
 Tirion Build sessions (provider `claude_code`, model `claude-sonnet-5-5`) authored the crew modules under `crew/`: `triage.js`, `planner.js`, `fixer.js`, `reviewer.js`, `reporter.js`, and `orchestrator.js`. Their redacted real Tirion session exports are in `tirion-sessions/`. The `test/` files were also generated in those sessions. Subsequent manual corrections are documented in git history and the session exports; never represent a manual correction as Tirion-authored.
@@ -48,4 +67,8 @@ The script builds a throwaway sandbox with three scratch repos, starts the real 
 
 ## Current execution evidence
 
-A successful multi-repository live run, kill/restart demonstration, SonarCloud pass, and final video are not claimed by this README. See `submission-checklist.md` and committed run artifacts for verified status before submission.
+- Unattended runs: `runs/2026-12-19/run2-6h/` (18 cycles, 14h 10m logged, including one model call that hung for 6h 34m; the first 15 cycles ran back to back for 6h 17m) and `runs/2026-12-19/final-6h/` (16 cycles, 6h 39m).
+- Honest result: the main run landed 0 fixes. `reports/morning-report.md` explains what happened and what is still unknown.
+- Kill and restart: `logs/pull-the-plug.log`, 3 of 3 runs pass. It uses fixture repos and a stand-in model.
+- Demo video: https://youtu.be/b6bSJRbHwYQ
+- SonarQube Cloud: https://sonarcloud.io/project/overview?id=ynpwznn5jp-hue_overnight-crew

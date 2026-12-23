@@ -7,7 +7,7 @@ Every number in this report was counted from the run logs with grep and a Python
 
 Each `nohup.out` holds the same JSONL event lines as its `orchestrator.jsonl` plus Omega's stderr warning. For run 2 the event lines in the two files are identical (1530 events, 0 unparseable lines). Where a fact isn't in the logs, this report says so.
 
-The `runs/` directory is not committed. It stays untracked on purpose.
+The run logs are committed under `runs/2026-12-19/`.
 
 ## Corrections to the numbers reported earlier
 
