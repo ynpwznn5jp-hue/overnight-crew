@@ -11,7 +11,7 @@ Form answers: `SUBMISSION.md`. Deadline: Dec 23 2026, 12:29 CST.
 | Tests | DONE | `npm run test`: 70/70 |
 | PII check | DONE | `scripts/pii_check.py`: 0 hits |
 | Demo video, 3 min or less | DONE | `video/night-shift-demo.mp4` (2:59); unlisted at https://youtu.be/b6bSJRbHwYQ |
-| Push to main | OPEN | CEO merges `feat/crash-safe-checkpointing` and pushes (attended turn) |
+| Push to main | DONE | `49bb00b` and later on `main` |
 | Sonar quality gate on the new main | OPEN | recheck after the push (it read OK for 6d74e8d) |
 | Social posts (bonus) | OPTIONAL | drafts in `SUBMISSION.md` section 14; Chris decides |
 | Form submitted | OPEN | CEO, through Chris's Chrome |

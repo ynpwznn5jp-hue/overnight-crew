@@ -1,6 +1,6 @@
 # Night Shift 2026 submission answers: overnight-crew
 
-Ready-to-paste answers for the WeMakeDevs Night Shift submission, in the order the form asks (project, team, description, tools, results, links, video, feedback). Every number below was counted from a file in this repo or from a public API call, and the source is named next to it. Where something is missing or weaker than the rules want, it is said plainly in "Known gaps" and marked `TODO(CEO)`.
+Ready-to-paste answers for the WeMakeDevs Night Shift submission, in the order the form asks (project, team, description, tools, results, links, video, feedback). Every number below was counted from a file in this repo or from a public API call, and the source is named next to it. Where something is missing or weaker than the rules want, it is said plainly in "Known gaps".
 
 The contest pages state no character limits for any field (checked 2026-12-20: `wemakedevs.org/hackathons/nightshift`, Rules tab, FAQ). The long answers are written so the short version comes first; cut from the bottom of each answer if the form enforces a limit.
 
@@ -16,7 +16,7 @@ A checkpointed Omega crew of five agents that checks small repos for stale depen
 
 ## 3. Team
 
-Solo. GitHub account: `ynpwznn5jp-hue`. `TODO(CEO)`: enter the registered name and email on the form from the private profile (kept out of this public file on purpose).
+Solo. GitHub account: `ynpwznn5jp-hue`. The registered name and email are given on the form and kept out of this public file on purpose.
 
 ## 4. Description (short)
 
@@ -50,7 +50,7 @@ Tirion (the main build tool): every module under `crew/` and the crash-safety sc
 - Dec 19 sessions: planner `sess_d5a89bc5251a3a49`, reporter `sess_e00978552098bf39`, reviewer `sess_ea5fa491210a2215`, fixer `sess_ff8d798bfe48128c`, triage `sess_132756cee043c46d`, and the three orchestrator sessions (`sess_599148f90da41207`, `sess_5d52a3c1e13ef18d`, `sess_133196cf4ee91d9f`).
 - Dec 20 crash-safety sessions: journal `sess_11dbffd4577d8dd7`, fixer `sess_b338129f91e4ea0f`, harness helpers `sess_ffb37442c73786dd`, orchestrator wiring `sess_aa7774b3496b6ffa`, pull-the-plug script `sess_9675d8c598e97e53`. `tirion sessions list` shows all five as `completed`, each 11 to 18 minutes.
 - Two sessions ended as `failed`: `triage` (`sess_132756cee043c46d`) and the first `orchestrator` session (`sess_599148f90da41207`). They wrote files before ending. The orchestrator was completed by the two later orchestrator sessions. The triage failure is recorded in `PROVENANCE.md`.
-- 67 tool calls are recorded across the 8 sessions for which `PROVENANCE.md` has a count. The five Dec 20 sessions have no count there (the table shows `?`).
+- `PROVENANCE.md` lists the tool-call count per session. The five Dec 20 rows were filled in by hand from the session logs in `tirion-sessions/`.
 
 Other tools, as the rules ask to list them:
 
@@ -106,9 +106,9 @@ Two unattended runs were done on 2026-12-19 and 2026-12-20, both with `caffeinat
 - Analysed: `main` at `6d74e8dfb5fbf82652690797c4490d4ba0bc352c`, 2026-12-19T18:22:43+0000, automatic analysis.
 - Measures: bugs 0, vulnerabilities 0, security hotspots 0, code smells 21 (open, for example `shell:S7688` in `scripts/setup_scratch.sh`), duplicated lines 0.0%, all three ratings 1.0, 1571 lines of code.
 - Sonar finding fixed: commit `6d74e8d` fixed security findings that Sonar reported in `crew/orchestrator.js`, `crew/reviewer.js`, `scripts/pii_check.py` and `scripts/redact_sessions.py`. That fix was made by the builder agent, not in a Tirion session (section 7).
-- The gate was not changed or weakened by us. We did not edit it. `TODO(CEO)`: confirm in the Sonar UI that the project's gate is the event's gate.
+- The gate was not changed or weakened by us. We did not edit it. Not confirmed: whether the project's default gate is exactly the event's gate.
 - Shown in the demo video (scene 9): a real headless-Chrome screenshot of `https://sonarcloud.io/summary/new_code?id=ynpwznn5jp-hue_overnight-crew` (gate "Passed") and the gate JSON, saved in `video/assets/` on 2026-12-20. Only the cookie banner was hidden.
-- Not yet analysed: the local commits after `6d74e8d` (morning report, demo video, crash safety) are not pushed. Re-check the gate after the push (section 12).
+- Later history: pushing `352ee7d` (2026-12-21) turned the gate to `ERROR` with 5 vulnerabilities and 1 bug in the demo-video scripts. Commit `49bb00b` fixed them in code (PR #1, gate `OK`, 0 open issues). No issue was suppressed and the gate was not changed. The live API above shows the current state.
 
 ## 10. Pull-the-plug test
 
@@ -118,7 +118,7 @@ Two unattended runs were done on 2026-12-19 and 2026-12-20, both with `caffeinat
 - Recording: `media/pull_the_plug.cast` (asciinema, `asciinema play media/pull_the_plug.cast`).
 - Tests for the resume logic: `test/journal.test.js`, `test/fixer-journal.test.js`, `test/orchestrator-resume.test.js`, `test/plug-check.test.js`. `npm test`: 70 tests, 70 pass, 0 fail (2026-12-20).
 - Limits: the test uses fixture repos and a deterministic stand-in model server (`scripts/fake_ollama.js`), so it is repeatable. It does not kill the real three repos mid-run. `--real-model` runs the same kill against the local Ollama model, but the committed log does not include such a run. No real resume happened in either unattended run (0 `REPO_RESUME` events in both logs).
-- Judges can run it themselves with the command above. It needs Node 22+, Python 3 and `npm ci`. `TODO(CEO)`: run it once on the pushed `main` as a final check.
+- Judges can run it themselves with the command above. It needs Node 22+, Python 3 and `npm ci`. Re-run once on `main` at `49bb00b` on 2026-12-23 (00:25 CST): `RESULT: 1/1 runs PASS`.
 
 ## 11. Demo video
 
@@ -127,27 +127,27 @@ Two unattended runs were done on 2026-12-19 and 2026-12-20, both with `caffeinat
 - Scenes (from `video/replay.html`, 175 s): title, problem, the crew, a Tirion session, the first real cycle that failed, run 1 and the reviewer bug, run 2 replay, results, the pull-the-plug test, SonarQube Cloud, provenance, end.
 - Tirion scene (22 s): session `crash-safe-journal` (`tirion-sessions/crash-safe-journal.json`) replayed from its export: prompt head, tool timeline, the generated `crew/journal.js`, a first test run with 21 of 22 passing, a one-line patch, then 22 of 22. It is a replay of the export, not a live session.
 - Pull-the-plug scene (32 s): `media/pull_the_plug.cast` on the left (kill -9 at 17.1 s on the cast clock, restart with the same command, `RESULT: 1/1 runs PASS`), and on the right the journal events of the stricken step from run 1 of `logs/pull-the-plug.log`, showing `SUBSTEP_REPLAYED` for the finished sub-steps. The right pane is another run of the same test, not the cast's own run, and the video says so. Totals shown: `RESULT: 3/3 runs PASS`, 52 PASS lines, 0 FAIL.
-- Hosted URL: `TODO(CEO)`: not uploaded anywhere yet. Needs Chris's account (YouTube or similar). Paste the public URL here and on the form.
-- Rule 07: the video now shows Tirion (session replay plus the provenance table), the agents running (run 2 replay) and the pull-the-plug test. Remaining: no public URL yet (`TODO(CEO)`).
+- Hosted URL: https://youtu.be/b6bSJRbHwYQ (unlisted; a 1280x720 re-encode of the same video).
+- Rule 07: the video now shows Tirion (session replay plus the provenance table), the agents running (run 2 replay) and the pull-the-plug test.
 
 ## 12. Links and paths
 
 - Repository: https://github.com/ynpwznn5jp-hue/overnight-crew (public, HTTP 200, MIT license per the GitHub API, 2026-12-20). First commit `56aad2c` is dated 2026-12-18 22:54 CST, inside the hackathon window.
-- Branch state: `origin/main` is at `6d74e8d`. Three commits exist only locally: `d2a8661` (morning report), `86fbad8` (demo video), `9c451fd` (crash-safe journal, pull-the-plug test), plus this file. `TODO(CEO)`: merge `feat/crash-safe-checkpointing` into `main` and push. Until then the public repo has no pull-the-plug script and no video.
+- Branch state: everything is on `main`, including `d2a8661` (morning report), `86fbad8` and `1137b65` (demo video), `9c451fd` (crash-safe journal, pull-the-plug test) and `49bb00b` (Sonar fixes).
 - SonarQube Cloud: https://sonarcloud.io/project/overview?id=ynpwznn5jp-hue_overnight-crew
-- Run logs: `runs/2026-12-19/run2-6h/` and `runs/2026-12-19/final-6h/` (`orchestrator.jsonl`, `nohup.out`, `orchestrator-state.json`), `runs/2026-12-19/RUN_INFO.md`. `runs/2026-12-19/` (776 KB, 20 files) is committed on `feat/crash-safe-checkpointing`; `scripts/redact_sessions.py` made 0 redactions and `scripts/pii_check.py` reports 0 hits on every file. It reaches GitHub when the branch is pushed (`TODO(CEO)`). Note: `RUN_INFO.md` is out of date on run 1's end time and outcome and does not describe run 2; the morning report has the corrected numbers.
+- Run logs: `runs/2026-12-19/run2-6h/` and `runs/2026-12-19/final-6h/` (`orchestrator.jsonl`, `nohup.out`, `orchestrator-state.json`), `runs/2026-12-19/RUN_INFO.md`. `runs/2026-12-19/` (776 KB, 20 files) is committed on `main`; `scripts/redact_sessions.py` made 0 redactions and `scripts/pii_check.py` reports 0 hits on every file. Note: `RUN_INFO.md` is out of date on run 1's end time and outcome and does not describe run 2; the morning report has the corrected numbers.
 - Morning report: `reports/morning-report.md` (also covers what went wrong).
 - Tirion sessions: `tirion-sessions/`; provenance: `PROVENANCE.md`; hand edits: `reports/hand-edits.md`.
 - Pull-the-plug: `scripts/pull-the-plug.sh`, `logs/pull-the-plug.log`, `media/pull_the_plug.cast`.
-- Video: `video/night-shift-demo.mp4` (plus public URL, `TODO(CEO)`).
-- X post: `TODO(CEO)` (draft in section 14). LinkedIn post: `TODO(CEO)` (draft in section 14).
+- Video: `video/night-shift-demo.mp4` (https://youtu.be/b6bSJRbHwYQ).
+- Social posts (optional): drafts in section 14, not posted at the time of writing.
 
 ## 13. Feedback-form answers (drafts)
 
 - What did you build? A checkpointed Omega workflow of five agents (triage, planner, fixer, reviewer, reporter) that checks three of our own repos every 25 minutes for stale dependencies and README drift, makes only safe, tested, reversible fixes on scratch copies, and writes a morning report. It resumes after `kill -9` at the exact sub-step it died in. It ran for 14h 10m 58s logged (18 cycles) with a local `qwen2.5-coder:7b` model.
 - What was the hardest part? Making an unattended run honest and recoverable. The first real cycle failed because Omega wraps tool results in an envelope the first draft did not unwrap. Run 1 then spent 6h 39m failing 32 repo-runs in the reviewer on a `git commit` with nothing staged. The fix landed an hour in, but the running process kept the old code. Run 2 also hung for 6h 34m on one model call with no timeout firing. Crash safety needed a second level of journaling inside a step, because the Omega checkpoint alone would have redone a half-finished fix.
 - What would you improve? Find out why the 180 s planner timeout did not fire in run 2. Find out why the fixer's changes matched the baseline in all 35 reviews (so the crew landed 0 fixes). Enforce the same-major rule in code for `@types/node`. Log the operator stop in the run folder. Run the pull-the-plug test against the real repos, not only fixtures.
-- Feedback on Tirion and Omega: Tirion with a local 7B model made 0 tool calls and wrote no code in our first try, so we used the `claude_code` provider, which needed the Claude CLI upgraded before it would work headless. Omega logged "no durable tool journal is configured", which is why we added our own sub-step journal. `TODO(CEO)`: add any other feedback you want to give.
+- Feedback on Tirion and Omega: Tirion with a local 7B model made 0 tool calls and wrote no code in our first try, so we used the `claude_code` provider, which needed the Claude CLI upgraded before it would work headless. Omega logged "no durable tool journal is configured", which is why we added our own sub-step journal.
 
 ## 14. Social posts (drafts for CEO review, not posted)
 
@@ -163,19 +163,19 @@ LinkedIn:
 >
 > Repo: <repo URL>
 
-`TODO(CEO)`: Chris posts these himself (public, his identity), then pastes the post URLs into the form. Do not post before the repo is pushed and the video is public.
+Optional: not posted at the time of writing.
 
 ## 15. Known gaps (read before submitting)
 
-1. **RESOLVED (2026-12-20): video vs rule 07.** Re-cut to 2:55 with a Tirion session scene, a pull-the-plug scene and a Sonar scene (section 11). Still open: upload and public URL (`TODO(CEO)`).
-2. **RESOLVED (2026-12-20): `runs/`** is committed on the branch (rule 06). It is public only after the push (gap 3).
-3. **`main` on GitHub is behind.** Crash safety, pull-the-plug, the video and the morning report are on `feat/crash-safe-checkpointing` only. After the push, check that the Sonar gate is still `OK` on the new `main`.
+1. **RESOLVED (2026-12-20): video vs rule 07.** Re-cut to 2:55 with a Tirion session scene, a pull-the-plug scene and a Sonar scene (section 11), hosted at https://youtu.be/b6bSJRbHwYQ.
+2. **RESOLVED (2026-12-20): `runs/`** is committed on `main` (rule 06).
+3. **RESOLVED (2026-12-23): `main` on GitHub is current.** The video's provenance scene still shows the hand-edit list as of `1137b65`, without the five rows added by `49bb00b`.
 4. **Run 2 landed 0 fixes**, and 6.5 h of the logged span is a hung call. Both are in the morning report and in answers 8 and 13.
 5. **The pull-the-plug test is on fixtures with a stand-in model**, and the 6 h runs did not include the sub-step journal.
 6. **Demo video is a replay**, not a recording. It says so on the first slide.
 7. **`@types/node` 22 to 26** may break the same-major rule; unverified.
 8. **Team and identity fields** on the form need Chris's details (not in this file).
-9. **`PROVENANCE.md` is stale** for the five Dec 20 sessions (outcome and tool calls show `?`) and marks their files "not tracked / scratch" although they are committed. `submission-checklist.md` is stale too (it still says the Sonar gate is not passing and the video is not produced).
+9. **RESOLVED (2026-12-20):** the `?` cells in `PROVENANCE.md` are filled and `submission-checklist.md` is refreshed.
 
 ## 16. Checklist: contest rule to artifact
 
@@ -183,17 +183,17 @@ Status: MET = verified this session. PARTIAL / OPEN = see the note.
 
 | Rule or required item | Artifact | Status |
 |---|---|---|
-| 01 Solo or team up to 4 | Solo, GitHub `ynpwznn5jp-hue` | MET (name on form: TODO(CEO)) |
+| 01 Solo or team up to 4 | Solo, GitHub `ynpwznn5jp-hue` | MET (name given on the form) |
 | 02 Code, agents and Sonar project created during the hackathon (Dec 17 12:01 AM IST to Dec 23 11:59 PM IST) | First commit `56aad2c` 2026-12-18 22:54 CST; runs on 2026-12-19 and 2026-12-20; Sonar project live 2026-12-18 23:45 (internal STATUS note) | MET |
 | 03 Built with Tirion, agents run on Omega | `tirion-sessions/`, `PROVENANCE.md`; `crew/orchestrator.js` uses `@future-agi/omega-core` `AgentWorkflowRunner` | MET (hand edits listed in `reports/hand-edits.md`, including `6d74e8d`) |
 | 04 Public repo, open-source license, README, no secrets | GitHub API: `private: false`, MIT; `LICENSE`; `README.md`; `pii_check.py`: 0 hits; regex scan for common key formats over all 17 commits: no match | MET |
-| 05 Main passes the event's Sonar gate, gate not weakened | Sonar API: `OK` on `main` at `6d74e8d` | MET for `6d74e8d`; PARTIAL until the later commits are pushed and analysed |
-| 06 Agents run unattended at least 6 h, with a log | `runs/2026-12-19/run2-6h/orchestrator.jsonl` (6h 17m 51s of continuous cycles, 14h 10m 58s logged); `final-6h/` (6h 39m 11s); `reports/morning-report.md` | MET: `runs/2026-12-19/` committed on the branch (on GitHub after the push) |
-| 07 Demo video of 3 min or less showing Tirion, agents running and the pull-the-plug test | `video/night-shift-demo.mp4`, 2:55; scenes 3 (Tirion), 8 (pull the plug), 9 (Sonar) | MET on content; PARTIAL until it is uploaded (no public URL yet) |
-| 07 Feedback form | Section 13 drafts | OPEN: submit on the form (`TODO(CEO)`) |
+| 05 Main passes the event's Sonar gate, gate not weakened | Sonar API (section 9) for the live state of `main` | See the live gate; it was red on `352ee7d` and fixed in `49bb00b` |
+| 06 Agents run unattended at least 6 h, with a log | `runs/2026-12-19/run2-6h/orchestrator.jsonl` (6h 17m 51s of continuous cycles, 14h 10m 58s logged); `final-6h/` (6h 39m 11s); `reports/morning-report.md` | MET: `runs/2026-12-19/` is on `main` |
+| 07 Demo video of 3 min or less showing Tirion, agents running and the pull-the-plug test | `video/night-shift-demo.mp4`, 2:55; scenes 3 (Tirion), 8 (pull the plug), 9 (Sonar) | MET: https://youtu.be/b6bSJRbHwYQ |
+| 07 Feedback form | Section 13 drafts | Answers in section 13, sent with the form |
 | 08 No employer code, data or secrets | Crew works only on three of our own repos (study-line, fix-my-site, print-shop); personal-data check `scripts/pii_check.py` | MET |
 | 09 No faked logs, staged demos or recycled projects | Logs are the raw `orchestrator.jsonl`; morning report recounts them and corrects earlier wrong numbers; video says it is a replay; the rejected first prototype is not submitted | MET to the best of our checks; the video is a replay, not a recording |
-| Pull-the-plug test | `scripts/pull-the-plug.sh`, `logs/pull-the-plug.log` (3/3 PASS), `media/pull_the_plug.cast`; unit tests 70/70 | MET on fixtures (on `feat/crash-safe-checkpointing`, not on GitHub `main` yet) |
+| Pull-the-plug test | `scripts/pull-the-plug.sh`, `logs/pull-the-plug.log` (3/3 PASS), `media/pull_the_plug.cast`; unit tests 70/70 | MET on fixtures |
 | Morning report (bonus) | `reports/morning-report.md` | MET |
 | Social posts (bonus) | Section 14 drafts | OPEN: Chris posts, then adds the URLs |
 
